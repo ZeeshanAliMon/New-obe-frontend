@@ -46,6 +46,14 @@ export default function FacultyDirectoryTab({
   onDeleteTeacher,
 }: FacultyDirectoryTabProps) {
   const [teacherName, setTeacherName] = useState('');
+  // The "Courses" column shows this term's load, not every section ever taught
+  const currentTerm = useMemo(() => {
+    const rank = (y?: string) => {
+      const m = /^(Spring|Fall)-(\d{4})$/.exec(y || '');
+      return m ? Number(m[2]) * 2 + (m[1] === 'Fall' ? 1 : 0) : -1;
+    };
+    return teacherAssignments.reduce<string | undefined>((best, a) => (rank(a.academicYear) > rank(best) ? a.academicYear : best), undefined);
+  }, [teacherAssignments]);
   const [teacherEmail, setTeacherEmail] = useState('');
   const [teacherEmployeeId, setTeacherEmployeeId] = useState('');
   const [teacherDesignation, setTeacherDesignation] = useState('Lecturer');
@@ -161,14 +169,15 @@ export default function FacultyDirectoryTab({
                 <th className="text-left font-semibold px-3 py-3">Employee ID</th>
                 <th className="hidden md:table-cell text-left font-semibold px-3 py-3">Designation</th>
                 <th className="hidden xl:table-cell text-left font-semibold px-3 py-3">Department</th>
-                <th className="text-center font-semibold px-3 py-3">Courses</th>
+                <th className="text-center font-semibold px-3 py-3">{currentTerm ? `Courses (${currentTerm.replace('-', ' ')})` : 'Courses'}</th>
                 <th className="text-right font-semibold px-5 sm:px-6 py-3 w-20">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredTeachers.map(t => {
                 const matchedDept = departments.find(d => d.id === t.departmentId);
-                const courseCount = teacherAssignments.filter(a => matchTeacher(t, a.teacherId)).length;
+                const taught = teacherAssignments.filter(a => matchTeacher(t, a.teacherId));
+                const courseCount = currentTerm ? taught.filter(a => a.academicYear === currentTerm).length : taught.length;
                 return (
                   <tr key={t.id || t.employeeId || t.email} className="hover:bg-slate-50/60 transition-colors">
                     <td className="px-5 sm:px-6 py-3">
@@ -186,7 +195,7 @@ export default function FacultyDirectoryTab({
                     <td className="hidden md:table-cell px-3 py-3 text-slate-700 whitespace-nowrap">{t.designation || 'Lecturer'}</td>
                     <td className="hidden xl:table-cell px-3 py-3 text-slate-500">{matchedDept?.name || 'General Faculty'}</td>
                     <td className="px-3 py-3 text-center">
-                      <span className={`inline-block min-w-[2rem] px-2 py-0.5 rounded-full text-xs font-bold ${courseCount > 0 ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-500'}`}>
+                      <span title={`${taught.length} sections taught in total`} className={`inline-block min-w-[2rem] px-2 py-0.5 rounded-full text-xs font-bold ${courseCount > 0 ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-500'}`}>
                         {courseCount}
                       </span>
                     </td>

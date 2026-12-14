@@ -218,6 +218,7 @@ export function PastCoursesDialog({ onClose, onOpenCourse }: { onClose: () => vo
                 {isOpen ? <ChevronDown className="w-3.5 h-3.5 shrink-0" /> : <ChevronRight className="w-3.5 h-3.5 shrink-0" />}
                 <span className="font-mono font-bold text-indigo-700">{c.code}</span>
                 <span className="font-semibold text-slate-900 truncate">{c.title}</span>
+                {c.programCode && <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[11px] font-bold uppercase whitespace-nowrap">{c.programCode}</span>}
                 <span className="text-slate-500 whitespace-nowrap ml-auto">{(c.academicYear || '').replace(/-/g, ' ')}</span>
                 <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${c.state === 'finalized' ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-800'}`}>
                   {c.state === 'finalized' ? 'Finalized' : 'Waiting for department'}
@@ -225,7 +226,7 @@ export function PastCoursesDialog({ onClose, onOpenCourse }: { onClose: () => vo
               </button>
               <button
                 onClick={() => onOpenCourse(c.id)}
-                aria-label={`Open ${c.code}, ${(c.academicYear || '').replace(/-/g, ' ')}`}
+                aria-label={`Open ${c.code} ${c.programCode || ''}, ${(c.academicYear || '').replace(/-/g, ' ')}`}
                 className="px-3 border-l border-slate-200 text-xs font-bold text-indigo-700 hover:bg-indigo-50 cursor-pointer"
               >
                 Open
