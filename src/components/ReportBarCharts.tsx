@@ -124,7 +124,7 @@ export function ReportGroupedBarChart({ categories, series, value, threshold, ma
   const ticks = max === 100 && suffix === '%' ? [0, 25, 50, 75, 100] : niceTicks(max, false);
   const top = ticks[ticks.length - 1];
   const y = (v: number) => padT + plotH - (Math.max(0, Math.min(top, v)) / top) * plotH;
-  const decimals = fixed ?? (suffix === '%' ? 1 : 2);
+  const decimals = fixed ?? (suffix === '%' ? 1 : Number.isInteger(max) && max > 5 ? 0 : 2);
   const groupW = plotW / Math.max(1, categories.length);
   const barW = Math.max(5, Math.min(30, (groupW * 0.8) / Math.max(1, series.length)));
   const colors = series.map((_, i) => SERIES[series.length === 1 ? 2 : Math.round((i / Math.max(1, series.length - 1)) * (SERIES.length - 1))]);

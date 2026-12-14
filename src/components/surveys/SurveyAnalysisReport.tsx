@@ -68,6 +68,7 @@ export default function SurveyAnalysisReport({ data }: { data: any }) {
     .sort((a, b) => (a === NOT_SPECIFIED || a === NOT_RECORDED ? 1 : b === NOT_SPECIFIED || b === NOT_RECORDED ? -1 : a.localeCompare(b)));
   const fileBase = `${data.formTitle.replace(/[^\w]+/g, '_')}_Analysis_${data.year ? `${data.year}_` : ''}${groups.map(g => g.key).join('_').replace(/[^\w]+/g, '_')}`;
   const multi = groups.length > 1;
+  const mappedTargets = Array.from(new Set(questions.flatMap(k => (k.target ? k.target.split(', ') : []))));
   const known = groups.filter(g => g.population);
   const populationTotal = known.length === groups.length ? known.reduce((a, g) => a + (g.population || 0), 0) : null;
 
@@ -141,7 +142,7 @@ export default function SurveyAnalysisReport({ data }: { data: any }) {
         [`${groupWord}${multi ? 's' : ''}`, groups.map(g => columnName(g.key)).join(', ') || '—'],
         ['Responses', populationTotal ? `${total} of ${populationTotal}` : total],
         ...(data.year ? [['Year', data.year] as [string, any]] : []),
-        ['Questions', `${questions.length}, one per ${target}`],
+        ['Questions', questions.length],
         ['Scale', '5 Excellent, 4 Very Good, 3 Good, 2 Average, 1 Fail'],
         ['Achieved when', 'Majority rated 3 (Good) or above'],
       ]}
@@ -158,7 +159,7 @@ export default function SurveyAnalysisReport({ data }: { data: any }) {
           <section className="space-y-2">
             <h3 className="text-base font-bold text-[#1f3864]">1. Introduction</h3>
             <p>This report presents {multi ? 'a consolidated analysis' : 'an analysis'} of the {data.formTitle}{data.year ? ` ${data.year}` : ''} for the {/^department/i.test(data.department) ? data.department : `Department of ${data.department}`}. {INTRO[data.formType]}</p>
-            <p>The survey contains {questions.length} outcome-based questions, each aligned to a {target} ({questions.map(k => k.target).filter((t, i, a) => a.indexOf(t) === i).join(', ')}). Each question is rated on the five-point scale of the original form, where 5 = Excellent, 4 = Very Good, 3 = Good, 2 = Average and 1 = Fail.{data.formType !== 'internship' && ' An open-ended question also collects suggestions for improvement.'}</p>
+            <p>The survey contains {questions.length} outcome-based questions, each aligned to a {target}{mappedTargets.length ? ` (${mappedTargets.join(', ')})` : ''}. Each question is rated on the five-point scale of the original form, where 5 = Excellent, 4 = Very Good, 3 = Good, 2 = Average and 1 = Fail.{data.formType !== 'internship' && ' An open-ended question also collects suggestions for improvement.'}</p>
             <p>
               {groups.map(g => {
                 const out = g.population ? `${g.stats.responses} of ${populationWord(g)} responded${rate(g) != null ? `, a response rate of ${rate(g)}%` : ''}` : `${plural(g.stats.responses, one, many)} responded`;
