@@ -2695,11 +2695,11 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
                   const attainedClos = withData.reduce((a, x) => a + x.attained, 0);
                   return (
                     <ChartCard
-                      title="Average CLO attainment by course"
+                      title="CLOs attained by course"
                       subtitle={`${attainedClos} of ${totalClos} CLOs attained across ${withData.length} course${withData.length === 1 ? '' : 's'} (${totalClos ? Math.round((attainedClos / totalClos) * 100) : 0}%)`}
                     >
-                      <HBarChart threshold={50} passLabel="Average 50% or above" failLabel="Average below 50%"
-                        items={withData.map(x => ({ label: String(x.course.code), detail: x.course.title, value: x.average ?? 0, extra: [`${x.attained} of ${x.rows.length} CLOs attained`] }))} />
+                      <HBarChart showThreshold={false} passLabel="All CLOs attained" failLabel="Some CLOs not attained"
+                        items={withData.map(x => ({ label: String(x.course.code), detail: x.course.title, value: Math.round((x.attained / x.rows.length) * 100), pass: x.attained === x.rows.length, extra: [`${x.attained} of ${x.rows.length} CLOs attained`] }))} />
                     </ChartCard>
                   );
                 })()}
@@ -2712,7 +2712,7 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
                   </div>
                 )}
 
-                {cloRowsByCourse.map(({ course, rows, attained, average }) => {
+                {cloRowsByCourse.map(({ course, rows, attained }) => {
                   const key = courseKey(course);
                   const isOpen = !!openCloCourses[key];
                   return (
@@ -2733,10 +2733,6 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
                               {rows.length ? `${attained} of ${rows.length} CLOs attained` : 'No CLOs recorded yet'}
                             </p>
                           </div>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Average</p>
-                          <p className="text-sm font-bold font-mono text-slate-900">{average !== null ? `${average}%` : '—'}</p>
                         </div>
                       </button>
 
@@ -2854,7 +2850,7 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
                   </div>
                 )}
 
-                {gaRowsByCourse.map(({ course, rows, attained, average }) => {
+                {gaRowsByCourse.map(({ course, rows, attained }) => {
                   const key = courseKey(course);
                   const isOpen = !!openGaCourses[key];
                   return (
@@ -2875,10 +2871,6 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
                               {rows.length ? `${attained} of ${rows.length} GAs attained` : 'No GAs recorded yet'}
                             </p>
                           </div>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p className="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Average</p>
-                          <p className="text-sm font-bold font-mono text-slate-900">{average !== null ? `${average}%` : '—'}</p>
                         </div>
                       </button>
 
@@ -3022,12 +3014,12 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
               ))}
             </div>
 
-            {(exportingReport === 'clo' ? cloRowsByCourse : gaRowsByCourse).map(({ course, rows, attained, average }: any) => (
+            {(exportingReport === 'clo' ? cloRowsByCourse : gaRowsByCourse).map(({ course, rows, attained }: any) => (
               <div key={courseKey(course)} data-pdf-block="" className="mb-5">
                 <div className="flex justify-between items-baseline gap-4 border-b-2 border-black pb-1 mb-1 text-[11px] font-mono">
                   <span className="font-black uppercase">{course.code} — {course.title}</span>
                   <span className="font-bold whitespace-nowrap">
-                    {rows.length ? `${attained}/${rows.length} ATTAINED · AVG ${average}%` : '—'}
+                    {rows.length ? `${attained}/${rows.length} ATTAINED` : '—'}
                   </span>
                 </div>
                 {rows.length === 0 ? (

@@ -1976,11 +1976,11 @@ const MarksheetDocument = ({
                 <div>
                   <p className="text-[10.5px] text-slate-600 mb-1">Students who attained each CLO (CLO total at or above its passing threshold)</p>
                   <HBarChart threshold={50} passLabel="At least half of the class attained" failLabel="Less than half attained"
-                    items={cloSummary.map(c => ({ label: c.code, value: c.pct, extra: [`${c.attained} of ${nStudents} students`, `Passing threshold ${c.threshold}%`, `Average ${c.avg.toFixed(1)}%`] }))} />
+                    items={cloSummary.map(c => ({ label: c.code, value: c.pct, extra: [`${c.attained} of ${nStudents} students`, `Passing threshold ${c.threshold}%`] }))} />
                 </div>
                 <table className="w-full border-collapse border border-black text-[11px] text-center">
                   <thead>
-                    <tr className="bg-slate-50 font-black"><th className="border border-black p-1">CLO</th><th className="border border-black p-1">Pass at</th><th className="border border-black p-1">Attained</th><th className="border border-black p-1">%</th><th className="border border-black p-1">Avg</th></tr>
+                    <tr className="bg-slate-50 font-black"><th className="border border-black p-1">CLO</th><th className="border border-black p-1">Pass at</th><th className="border border-black p-1">Attained</th><th className="border border-black p-1">%</th></tr>
                   </thead>
                   <tbody>
                     {cloSummary.map(c => (
@@ -1989,7 +1989,6 @@ const MarksheetDocument = ({
                         <td className="border border-black p-1">{c.threshold}%</td>
                         <td className="border border-black p-1 font-bold">{c.attained} / {nStudents}</td>
                         <td className="border border-black p-1 font-bold">{c.pct.toFixed(1)}%</td>
-                        <td className="border border-black p-1">{c.avg.toFixed(1)}%</td>
                       </tr>
                     ))}
                   </tbody>
@@ -2004,11 +2003,11 @@ const MarksheetDocument = ({
                 <div>
                   <p className="text-[10.5px] text-slate-600 mb-1">Students who attained each GA (GA total at least {GA_ATTAIN_PCT}%)</p>
                   <HBarChart threshold={50} passLabel="At least half of the class attained" failLabel="Less than half attained"
-                    items={gaSummary.map(g => ({ label: g.label, value: g.pct, extra: [`${g.attained} of ${nStudents} students`, `CLOs: ${g.clos.join(', ')}`, `Average ${g.avg.toFixed(1)}%`] }))} />
+                    items={gaSummary.map(g => ({ label: g.label, value: g.pct, extra: [`${g.attained} of ${nStudents} students`, `CLOs: ${g.clos.join(', ')}`] }))} />
                 </div>
                 <table className="w-full border-collapse border border-black text-[11px] text-center">
                   <thead>
-                    <tr className="bg-slate-50 font-black"><th className="border border-black p-1">GA</th><th className="border border-black p-1">CLOs</th><th className="border border-black p-1">Attained</th><th className="border border-black p-1">%</th><th className="border border-black p-1">Avg</th></tr>
+                    <tr className="bg-slate-50 font-black"><th className="border border-black p-1">GA</th><th className="border border-black p-1">CLOs</th><th className="border border-black p-1">Attained</th><th className="border border-black p-1">%</th></tr>
                   </thead>
                   <tbody>
                     {gaSummary.map(g => (
@@ -2017,7 +2016,6 @@ const MarksheetDocument = ({
                         <td className="border border-black p-1">{g.clos.join(', ')}</td>
                         <td className="border border-black p-1 font-bold">{g.attained} / {nStudents}</td>
                         <td className="border border-black p-1 font-bold">{g.pct.toFixed(1)}%</td>
-                        <td className="border border-black p-1">{g.avg.toFixed(1)}%</td>
                       </tr>
                     ))}
                   </tbody>
@@ -7689,19 +7687,6 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
 
                                     <div className="space-y-1">
                                       <div className="flex justify-between text-xs font-semibold text-slate-500">
-                                        <span>Average Score:</span>
-                                        <span className="text-indigo-955 font-bold font-mono">{clo.classAvg.toFixed(1)}%</span>
-                                      </div>
-                                      <div className="w-full bg-slate-200 rounded-full h-2">
-                                        <div
-                                          className="bg-indigo-600 h-2 rounded-full transition-all duration-500"
-                                          style={{ width: `${Math.min(100, clo.classAvg)}%` }}
-                                        ></div>
-                                      </div>
-                                    </div>
-
-                                    <div className="space-y-1">
-                                      <div className="flex justify-between text-xs font-semibold text-slate-500">
                                         <span>Class Attainment (≥50%):</span>
                                         <span className={`font-bold font-mono ${clo.attainmentRate >= 60 ? 'text-blue-700' : 'text-amber-700'}`}>
                                           {clo.attainmentRate.toFixed(1)}%
@@ -7912,19 +7897,6 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
                                     <div className="text-[10.5px] text-slate-500 leading-relaxed min-h-[30px]">
                                       <span className="font-semibold text-slate-700">Mapped: </span>
                                       {ga.clos.map(c => c.code).join(', ') || 'None'}
-                                    </div>
-
-                                    <div className="space-y-1">
-                                      <div className="flex justify-between text-xs font-semibold text-slate-500">
-                                        <span>Average Score:</span>
-                                        <span className="text-indigo-955 font-bold font-mono">{ga.classAvg.toFixed(1)}%</span>
-                                      </div>
-                                      <div className="w-full bg-slate-200 rounded-full h-2">
-                                        <div
-                                          className="bg-indigo-600 h-2 rounded-full transition-all duration-500"
-                                          style={{ width: `${Math.min(100, ga.classAvg)}%` }}
-                                        ></div>
-                                      </div>
                                     </div>
 
                                     <div className="space-y-1">

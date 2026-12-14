@@ -116,7 +116,13 @@ export function CoSummaryReport({ data, ctx, threshold }: { data: any; ctx: Repo
   const cloPct = (c: any) => num(c.attainmentPercent ?? c.attainmentPercentage);
   const met = (c: any) => cloPct(c) >= threshold;
   const allClos = courses.flatMap(c => c.clos || []);
-  const avgOf = (c: any) => ((c.clos || []).length ? (c.clos || []).reduce((a: number, x: any) => a + cloPct(x), 0) / c.clos.length : null);
+  // A course is Met when every one of its CLOs is attained.
+  const metOf = (c: any) => { const cs = c.clos || []; return cs.length ? { met: cs.filter(met).length, total: cs.length } : null; };
+  // Across several terms one bar per course is unreadable, so the chart goes by term.
+  const byTerm: Record<string, { all: number; n: number }> = {};
+  courses.forEach(c => { const m = metOf(c); if (!m) return; const t = byTerm[c.academicYear || ''] ||= { all: 0, n: 0 }; t.n++; if (m.met === m.total) t.all++; });
+  const termKey = (t: string) => { const m = /^(Spring|Fall)-(\d{4})$/.exec(t); return m ? Number(m[2]) * 2 + (m[1] === 'Fall' ? 1 : 0) : 0; };
+  const terms = Object.entries(byTerm).sort((a, b) => termKey(a[0]) - termKey(b[0]));
   const fileBase = `CO_Attainment_Summary_${ctx.programCode || data.programId || ''}_${data.semester || 'all'}`;
 
   return (
@@ -132,7 +138,7 @@ export function CoSummaryReport({ data, ctx, threshold }: { data: any; ctx: Repo
         ['Courses', courses.length],
         ['CLOs Met', `${allClos.filter(met).length} / ${allClos.length}`],
       ]}
-      notes={[`Attainment % is the percentage of students who attain the CLO, by scoring at least ${threshold}% on its questions. A CLO is Met at ${threshold}% or above. A course's score is the average over its CLOs.`]}
+      notes={[`Attainment % is the percentage of students who attain the CLO, by scoring at least ${threshold}% on its questions. A CLO is Met at ${threshold}% or above. A course is Met when all its CLOs are Met.`]}
     >
       {courses.length === 0 ? <p className="text-sm text-red-600 font-bold text-center py-6">No course offerings found.</p> : (
         <>
@@ -175,20 +181,18 @@ export function CoSummaryReport({ data, ctx, threshold }: { data: any; ctx: Repo
                   <th className={`${th} w-24`}>Course</th>
                   <th className={th}>Title</th>
                   <th className={`${th} w-20 text-center`}>CLOs Met</th>
-                  <th className={`${th} w-24 text-center`}>Avg CLO %</th>
                   <th className={`${th} w-20 text-center`}>Status</th>
                 </tr>
               </thead>
               <tbody>
                 {courses.map((c, i) => {
-                  const a = avgOf(c);
+                  const m = metOf(c);
                   return (
                     <tr key={i}>
                       <td className={`${td} font-semibold`}>{c.courseCode}</td>
                       <td className={td}>{c.courseTitle}{c.academicYear ? ` — ${termLabel(c.academicYear)}` : ''}</td>
                       <td className={`${td} text-center`}>{(c.clos || []).filter(met).length} / {(c.clos || []).length}</td>
-                      <td className={`${td} text-center`}>{a == null ? '—' : pct1(a)}</td>
-                      <td className={`${td} text-center ${statusCls(a != null && a >= threshold)}`}>{a == null ? '—' : a >= threshold ? 'Met' : 'Not Met'}</td>
+                      <td className={`${td} text-center ${statusCls(!!m && m.met === m.total)}`}>{!m ? '—' : m.met === m.total ? 'Met' : 'Not Met'}</td>
                     </tr>
                   );
                 })}
@@ -196,13 +200,22 @@ export function CoSummaryReport({ data, ctx, threshold }: { data: any; ctx: Repo
             </table>
           </div>
 
-          <ReportChartBlock title="Average CLO Attainment by Course" subtitle={`${progLabel(ctx, data.programId)} — against the ${threshold}% KPI`} fileBase={fileBase}>
-            <ReportBarChart
-              threshold={threshold}
-              legend={[{ color: RC.good, label: 'Met' }, { color: RC.bad, label: 'Not Met' }]}
-              items={courses.map(c => { const a = avgOf(c); return { label: c.courseCode, value: a, color: a != null && a >= threshold ? RC.good : RC.bad, title: `${c.courseCode} — ${c.courseTitle}` }; })}
-            />
-          </ReportChartBlock>
+          {terms.length > 1 ? (
+            <ReportChartBlock title="Courses with All CLOs Met, by Term" subtitle={`${progLabel(ctx, data.programId)} — share of each term's courses with every CLO attained at the ${threshold}% KPI`} fileBase={fileBase}>
+              <ReportBarChart
+                threshold={threshold}
+                legend={[{ color: RC.good, label: `${threshold}% or more of courses` }, { color: RC.bad, label: `Below ${threshold}%` }]}
+                items={terms.map(([term, { all, n }]) => { const v = all / n * 100; return { label: termLabel(term), value: v, color: v >= threshold ? RC.good : RC.bad, title: `${termLabel(term)}: ${all} of ${n} courses` }; })}
+              />
+            </ReportChartBlock>
+          ) : (
+            <ReportChartBlock title="CLOs Met by Course" subtitle={`${progLabel(ctx, data.programId)} — share of each course's CLOs attained at the ${threshold}% KPI`} fileBase={fileBase}>
+              <ReportBarChart
+                legend={[{ color: RC.good, label: 'All CLOs met' }, { color: RC.bad, label: 'Some CLOs not met' }]}
+                items={courses.map(c => { const m = metOf(c); return { label: c.courseCode, value: m ? m.met / m.total * 100 : null, color: m && m.met === m.total ? RC.good : RC.bad, title: `${c.courseCode} — ${c.courseTitle}` }; })}
+              />
+            </ReportChartBlock>
+          )}
         </>
       )}
     </ReportDocument>
@@ -316,7 +329,6 @@ export function AtRiskReport({ data, ctx, threshold }: { data: any; ctx: ReportC
                 <th className={`${th} w-40`}>Name</th>
                 <th className={`${th} w-20 text-center`}>Failed CLOs</th>
                 <th className={th}>Failed CLO Details</th>
-                <th className={`${th} w-20 text-center`}>Avg %</th>
               </tr>
             </thead>
             <tbody>
@@ -329,7 +341,6 @@ export function AtRiskReport({ data, ctx, threshold }: { data: any; ctx: ReportC
                     <td className={`${td} uppercase`}>{s.name}</td>
                     <td className={`${td} text-center font-bold text-red-700`}>{f.length}</td>
                     <td className={td}>{f.map(x => `${x.courseCode} ${x.cloCode} (${num(x.attainment).toFixed(0)}%)`).join(', ') || '—'}</td>
-                    <td className={`${td} text-center`}>{f.length ? pct1(f.reduce((a, x) => a + num(x.attainment), 0) / f.length) : '—'}</td>
                   </tr>
                 );
               })}
@@ -366,7 +377,7 @@ export function GapAnalysisReport({ data, ctx }: { data: any; ctx: ReportContext
         ['Covered', atts.filter(g => kind(g.status) === 'ok').length],
         ['Critical Gaps', data.criticalGaps ?? atts.filter(g => kind(g.status) === 'none').length],
       ]}
-      notes={['Shows how well each GA is covered by the curriculum: number of courses mapped to it, CLOs assessing it, and its average attainment. "No Coverage" GAs need courses mapped to them.']}
+      notes={['Shows how well each GA is covered by the curriculum: number of courses mapped to it, CLOs assessing it, and its direct attainment. "No Coverage" GAs need courses mapped to them.']}
     >
       {atts.length === 0 ? <p className="text-sm text-red-600 font-bold text-center py-6">No graduate attributes defined.</p> : (
         <>
@@ -377,7 +388,7 @@ export function GapAnalysisReport({ data, ctx }: { data: any; ctx: ReportContext
                 <th className={th}>Name</th>
                 <th className={`${th} w-24 text-center`}>Mapped Courses</th>
                 <th className={`${th} w-24 text-center`}>Active CLOs</th>
-                <th className={`${th} w-24 text-center`}>Avg Attainment %</th>
+                <th className={`${th} w-24 text-center`}>Direct Attainment %</th>
                 <th className={`${th} w-32 text-center`}>Status</th>
               </tr>
             </thead>
@@ -486,7 +497,6 @@ export function GaCourseReport({ data, ctx, offeringIdx, onOfferingChange }: {
                   <th className={`${th} w-20 !text-center`}>Questions</th>
                   <th className={`${th} w-20 !text-center`}>Students Attained</th>
                   <th className={`${th} w-20 !text-center`}>% Attained</th>
-                  <th className={`${th} w-20 !text-center`}>Average %</th>
                   <th className={`${th} w-24 !text-center`}>Status</th>
                 </tr>
               </thead>
@@ -501,7 +511,6 @@ export function GaCourseReport({ data, ctx, offeringIdx, onOfferingChange }: {
                       <td className={`${td} text-center`}>{g.questionCount}</td>
                       <td className={`${td} text-center`}>{hasQuestions ? `${g.studentsAttained} / ${g.studentCount}` : '—'}</td>
                       <td className={`${td} text-center font-bold`}>{hasQuestions ? pct1(g.percentStudentsAttained) : '—'}</td>
-                      <td className={`${td} text-center`}>{hasQuestions ? pct1(g.averageAttainment) : '—'}</td>
                       <td className={`${td} text-center ${hasQuestions ? statusCls(classAttains(g)) : 'text-slate-500'}`}>
                         {hasQuestions ? (classAttains(g) ? 'Attained' : 'Not Attained') : 'No Questions'}
                       </td>

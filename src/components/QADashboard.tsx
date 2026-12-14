@@ -2286,7 +2286,7 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
                           const passed = moreReportData.attributes.filter(gaPass).length;
                           return (
                             <div className="grid gap-3 lg:grid-cols-[2fr_1fr]">
-                              <ChartCard title="Attainment by Graduate Attribute" subtitle="Average attainment of each GA against the threshold">
+                              <ChartCard title="Attainment by Graduate Attribute" subtitle="Direct attainment of each GA against the threshold">
                                 <HBarChart
                                   threshold={reportThreshold(moreReportData)}
                                   passLabel="Passed" failLabel="Audit Required"

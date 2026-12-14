@@ -87,7 +87,6 @@ export default function CourseCloReport({ data, gaLabel }: { data: any; gaLabel:
                   <th className={`${th} w-16`}>CLO</th>
                   <th className={th}>Description</th>
                   <th className={`${th} w-16 text-center`}>GA</th>
-                  <th className={`${th} w-20 text-center`}>Class Avg %</th>
                   <th className={`${th} w-24 text-center`}>Passed / Total</th>
                   <th className={`${th} w-24 text-center`}>% Attained</th>
                   <th className={`${th} w-24 text-center`}>Status</th>
@@ -99,7 +98,6 @@ export default function CourseCloReport({ data, gaLabel }: { data: any; gaLabel:
                     <td className={`${td} font-semibold`}>{c.code}</td>
                     <td className={td}>{c.description && c.description !== c.code ? c.description : <span className="text-slate-400">No description provided</span>}</td>
                     <td className={`${td} text-center`}>{c.mappedGA ? gaLabel(c.mappedGA) : '—'}</td>
-                    <td className={`${td} text-center`}>{Number(c.averageMarks ?? 0).toFixed(1)}</td>
                     <td className={`${td} text-center`}>{c.passedCount ?? '—'} / {c.totalCount ?? '—'}</td>
                     <td className={`${td} text-center`}>{pct(c).toFixed(1)}</td>
                     <td className={`${td} text-center font-semibold ${status(c) === 'Attained' ? 'text-green-700' : 'text-red-700'}`}>{status(c)}</td>
