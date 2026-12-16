@@ -1675,13 +1675,6 @@ export const apiService = {
     return res.ok ? res.json() : null;
   },
 
-  async getGapAnalysis(programId: string) {
-    const res = await fetchWithTimeout(
-      `${BASE_URL}/reports/gap-analysis/?programId=${encodeURIComponent(programId)}`,
-      { headers: getHeaders() }
-    );
-    return res.ok ? res.json() : null;
-  },
 
   async getAtRiskStudents(programId: string, semester?: string) {
     let url = `${BASE_URL}/reports/at-risk-students/?programId=${encodeURIComponent(programId)}`;

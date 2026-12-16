@@ -4,7 +4,7 @@ import { ReportBarChart, ReportGroupedBarChart, RC } from './ReportBarCharts';
 
 /**
  * Printable QA reports: Cohort Level GA Attainment, GA by Course, CO Attainment Summary, Direct,
- * Indirect and Cohort Level PO Attainment, At-Risk Students and Curriculum Gap Analysis.
+ * Indirect and Cohort Level PO Attainment, and At-Risk Students.
  * Each is a ReportDocument (downloadable PDF) with tables and a
  * chart that appears once and also downloads on its own.
  */
@@ -575,70 +575,6 @@ export function AtRiskReport({ data, ctx, threshold }: { data: any; ctx: ReportC
 
           <ReportChartBlock title="At-Risk Students per Course" subtitle="Students with at least one failed CLO in each course" fileBase={fileBase}>
             <ReportBarChart percent={false} yLabel="Students" items={courseRows.map(([code, n]) => ({ label: code, value: n, color: RC.bad }))} />
-          </ReportChartBlock>
-        </>
-      )}
-    </ReportDocument>
-  );
-}
-
-/* ─────────────────────────── Curriculum Gap Analysis ─────────────────────────── */
-
-export function GapAnalysisReport({ data, ctx }: { data: any; ctx: ReportContext }) {
-  const atts: any[] = [...(data.attributes || [])].sort((a, b) => lastNum(a.gaId) - lastNum(b.gaId));
-  const kind = (st: string) => (st === 'No Coverage' ? 'none' : (st === 'Partial Coverage' || st === 'Mapped but No CLOs' || st === 'Low Attainment') ? 'partial' : 'ok');
-  const colorOf = (st: string) => ({ none: RC.bad, partial: RC.warning, ok: RC.good } as Record<string, string>)[kind(st)];
-  const clsOf = (st: string) => `font-semibold ${({ none: 'text-red-700', partial: 'text-amber-700', ok: 'text-green-700' } as Record<string, string>)[kind(st)]}`;
-  const fileBase = `Curriculum_Gap_Analysis_${ctx.programCode || data.programId || ''}`;
-
-  return (
-    <ReportDocument
-      title="Curriculum Gap Analysis"
-      subtitle={subtitleOf(ctx)}
-      fileBase={fileBase}
-      canExport={atts.length > 0}
-      info={[
-        ['Programme', data.programName ? `${data.programName}${ctx.programCode ? ` (${ctx.programCode})` : ''}` : progLabel(ctx, data.programId)],
-        ['Total GAs', data.totalGAs ?? atts.length],
-        ['Covered', atts.filter(g => kind(g.status) === 'ok').length],
-        ['Critical Gaps', data.criticalGaps ?? atts.filter(g => kind(g.status) === 'none').length],
-      ]}
-      notes={['Shows how well each GA is covered by the curriculum: number of courses mapped to it, CLOs assessing it, and its direct attainment. "No Coverage" GAs need courses mapped to them.']}
-    >
-      {atts.length === 0 ? <p className="text-sm text-red-600 font-bold text-center py-6">No graduate attributes defined.</p> : (
-        <>
-          <table className="w-full border-collapse text-[11.5px]">
-            <thead>
-              <tr className="bg-slate-300">
-                <th className={`${th} w-16`}>GA</th>
-                <th className={th}>Name</th>
-                <th className={`${th} w-24 text-center`}>Mapped Courses</th>
-                <th className={`${th} w-24 text-center`}>Active CLOs</th>
-                <th className={`${th} w-24 text-center`}>Direct Attainment %</th>
-                <th className={`${th} w-32 text-center`}>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {atts.map(g => (
-                <tr key={g.gaId}>
-                  <td className={`${td} font-semibold`}>{ctx.gaLabel(g.gaId)}</td>
-                  <td className={td}>{g.gaName}</td>
-                  <td className={`${td} text-center`}>{g.mappedCoursesCount ?? 0}</td>
-                  <td className={`${td} text-center`}>{g.activeCLOsCount ?? 0}</td>
-                  <td className={`${td} text-center`}>{g.avgAttainment != null ? pct1(g.avgAttainment) : '—'}</td>
-                  <td className={`${td} text-center ${clsOf(g.status)}`}>{g.status}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <ReportChartBlock title="Course Coverage by GA" subtitle="Number of courses mapped to each GA; colour shows coverage status" fileBase={fileBase}>
-            <ReportBarChart
-              percent={false}
-              yLabel="Courses"
-              legend={[{ color: RC.good, label: 'Covered' }, { color: RC.warning, label: 'Partial / Low' }, { color: RC.bad, label: 'No Coverage' }]}
-              items={atts.map(g => ({ label: ctx.gaLabel(g.gaId), value: num(g.mappedCoursesCount), color: colorOf(g.status), title: `${ctx.gaLabel(g.gaId)} — ${g.gaName}: ${g.status}` }))}
-            />
           </ReportChartBlock>
         </>
       )}

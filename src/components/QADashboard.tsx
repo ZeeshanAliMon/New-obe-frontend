@@ -8,7 +8,7 @@ import StudentGaTranscript from './StudentGaTranscript';
 import ProgramGaReport from './ProgramGaReport';
 import CourseCloReport from './CourseCloReport';
 import ReportGroupMenu from './ReportGroupMenu';
-import { CoSummaryReport, PoDirectReport, PoIndirectReport, CohortLevelPoReport, AtRiskReport, GapAnalysisReport, CohortLevelGaReport, GaCourseReport } from './QaReports';
+import { CoSummaryReport, PoDirectReport, PoIndirectReport, CohortLevelPoReport, AtRiskReport, CohortLevelGaReport, GaCourseReport } from './QaReports';
 import SurveyManager from './surveys/SurveyManager';
 import { 
   Check, 
@@ -43,7 +43,6 @@ import {
   Target,
   AlertTriangle,
   Layers,
-  GitBranch,
   UserCheck,
   RefreshCw
 } from 'lucide-react';
@@ -104,7 +103,7 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
   const [isEditingPoInline, setIsEditingPoInline] = useState<boolean>(false);
 
   // More Reports state
-  const [moreReportType, setMoreReportType] = useState<'cohort_ga' | 'ga_program' | 'ga_batch' | 'ga_course' | 'ga_student' | 'clo_attainment' | 'po_direct' | 'po_indirect' | 'cohort_po' | 'co_summary' | 'at_risk' | 'gap_analysis' | 'clo_cqi'>('ga_program');
+  const [moreReportType, setMoreReportType] = useState<'cohort_ga' | 'ga_program' | 'ga_batch' | 'ga_course' | 'ga_student' | 'clo_attainment' | 'po_direct' | 'po_indirect' | 'cohort_po' | 'co_summary' | 'at_risk' | 'clo_cqi'>('ga_program');
   const [moreReportProgramId, setMoreReportProgramId] = useState<string>('');
   const [moreReportBatch, setMoreReportBatch] = useState<string>('');
   const [moreReportSemester, setMoreReportSemester] = useState<string>('');
@@ -1915,7 +1914,6 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
                     ];
                     const otherReports = [
                       { id: 'at_risk',           label: 'At-Risk Students',               icon: <AlertTriangle /> },
-                      { id: 'gap_analysis',      label: 'Curriculum Gap Analysis',        icon: <GitBranch /> },
                     ];
                     return (
                       <div className="flex flex-wrap gap-1.5">
@@ -1946,7 +1944,7 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
                   <div className="flex flex-wrap gap-4 items-end">
 
                     {/* Program — needed for most reports */}
-                    {['cohort_ga','ga_program','ga_batch','ga_course','ga_student','clo_attainment','co_summary','po_direct','po_indirect','cohort_po','at_risk','gap_analysis'].includes(moreReportType) && (
+                    {['cohort_ga','ga_program','ga_batch','ga_course','ga_student','clo_attainment','co_summary','po_direct','po_indirect','cohort_po','at_risk'].includes(moreReportType) && (
                       <div className="flex flex-col gap-1">
                         <label className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Programme</label>
                         <select
@@ -2209,9 +2207,6 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
                             const params = new URLSearchParams({ programId: moreReportProgramId });
                             if (moreReportSemester) params.set('semester', moreReportSemester);
                             result = await get(`/reports/at-risk-students/?${params}`);
-                          } else if (moreReportType === 'gap_analysis') {
-                            if (!moreReportProgramId) throw new Error('Please select a programme.');
-                            result = await get(`/reports/gap-analysis/?programId=${encodeURIComponent(moreReportProgramId)}`);
                           }
 
                           setMoreReportData(result);
@@ -2369,7 +2364,6 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
                       if (moreReportType === 'po_indirect' && moreReportData.pos) return <PoIndirectReport data={moreReportData} ctx={ctx} threshold={t} />;
                       if (moreReportType === 'cohort_po' && moreReportData.pos) return <CohortLevelPoReport data={moreReportData} ctx={ctx} threshold={t} />;
                       if (moreReportType === 'at_risk' && moreReportData.students) return <AtRiskReport data={moreReportData} ctx={ctx} threshold={t} />;
-                      if (moreReportType === 'gap_analysis' && moreReportData.attributes) return <GapAnalysisReport data={moreReportData} ctx={ctx} />;
                       return null;
                     })()}
 
