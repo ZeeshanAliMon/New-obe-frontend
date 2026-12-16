@@ -16,10 +16,11 @@ const ratingClass = (v: number | undefined) =>
   v == null ? 'text-slate-300' : v >= 4 ? 'text-emerald-700 font-bold' : v === 3 ? 'text-slate-700 font-semibold' : 'text-rose-700 font-bold';
 
 function ResponsesTable({ data }: { data: UploadDetail }) {
-  // Share of answers rated 3 or above, per question: what the survey KPI counts.
-  const share = (no: number) => {
+  // How many answers are rated 3 or above, per question: what the survey KPI counts.
+  // Below half the answers, the question does not meet the KPI.
+  const count = (no: number) => {
     const answers = data.rows.map(r => r.ratings[String(no)]).filter(v => v != null);
-    return answers.length ? Math.round((answers.filter(v => v >= 3).length / answers.length) * 100) : null;
+    return answers.length ? { ok: answers.filter(v => v >= 3).length, n: answers.length } : null;
   };
   return (
     <div className="space-y-3">
@@ -50,8 +51,8 @@ function ResponsesTable({ data }: { data: UploadDetail }) {
             <tr>
               <td className={td} colSpan={data.details.length + 1}>Rated 3 or above</td>
               {data.questions.map(q => {
-                const s = share(q.no);
-                return <td key={q.no} className={`${td} text-center ${s != null && s < 50 ? 'text-rose-700' : ''}`}>{s == null ? '—' : `${s}%`}</td>;
+                const c = count(q.no);
+                return <td key={q.no} className={`${td} text-center ${c && c.ok * 2 < c.n ? 'text-rose-700' : ''}`}>{c == null ? '—' : c.ok}</td>;
               })}
               {data.hasComments && <td className={td} />}
             </tr>

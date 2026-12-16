@@ -604,7 +604,7 @@ function SurveyResults({ programs }: { programs: ProgramOption[] }) {
                   <tr>
                     <th className={`${th} w-10`}>No.</th><th className={th}>Question</th><th className={th}>Maps to</th>
                     {[5, 4, 3, 2, 1].map(r => <th key={r} className={`${th} text-center`}>{r}</th>)}
-                    <th className={`${th} text-center`}>Responses</th><th className={`${th} text-center`}>3 or above %</th><th className={`${th} text-center`}>KPI</th>
+                    <th className={`${th} text-center`}>Responses</th><th className={`${th} text-center`}>3 or above</th><th className={`${th} text-center`}>KPI</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -615,7 +615,7 @@ function SurveyResults({ programs }: { programs: ProgramOption[] }) {
                       <td className={`${td} font-semibold`}>{labelOfTarget(q.target)}</td>
                       {[5, 4, 3, 2, 1].map(r => <td key={r} className={`${td} text-center`}>{q.counts[r]}</td>)}
                       <td className={`${td} text-center`}>{q.responses}</td>
-                      <td className={`${td} text-center font-semibold`}>{Number(q.percent).toFixed(1)}</td>
+                      <td className={`${td} text-center font-semibold`}>{q.scoredThreeOrAbove}</td>
                       <td className={`${td} text-center font-semibold ${q.kpiMet ? 'text-green-700' : 'text-red-700'}`}>{q.kpiMet ? 'Met' : 'Not Met'}</td>
                     </tr>
                   ))}
