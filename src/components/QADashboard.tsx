@@ -8,7 +8,7 @@ import StudentGaTranscript from './StudentGaTranscript';
 import ProgramGaReport from './ProgramGaReport';
 import CourseCloReport from './CourseCloReport';
 import ReportGroupMenu from './ReportGroupMenu';
-import { CoSummaryReport, PoAttainmentReport, PoDirectReport, PoIndirectReport, CohortLevelPoReport, AtRiskReport, GapAnalysisReport, CohortLevelGaReport, GaCourseReport } from './QaReports';
+import { CoSummaryReport, PoDirectReport, PoIndirectReport, CohortLevelPoReport, AtRiskReport, GapAnalysisReport, CohortLevelGaReport, GaCourseReport } from './QaReports';
 import SurveyManager from './surveys/SurveyManager';
 import { 
   Check, 
@@ -104,7 +104,7 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
   const [isEditingPoInline, setIsEditingPoInline] = useState<boolean>(false);
 
   // More Reports state
-  const [moreReportType, setMoreReportType] = useState<'cohort_ga' | 'ga_program' | 'ga_batch' | 'ga_course' | 'ga_student' | 'clo_attainment' | 'po_attainment' | 'po_direct' | 'po_indirect' | 'cohort_po' | 'co_summary' | 'at_risk' | 'gap_analysis' | 'clo_cqi'>('ga_program');
+  const [moreReportType, setMoreReportType] = useState<'cohort_ga' | 'ga_program' | 'ga_batch' | 'ga_course' | 'ga_student' | 'clo_attainment' | 'po_direct' | 'po_indirect' | 'cohort_po' | 'co_summary' | 'at_risk' | 'gap_analysis' | 'clo_cqi'>('ga_program');
   const [moreReportProgramId, setMoreReportProgramId] = useState<string>('');
   const [moreReportBatch, setMoreReportBatch] = useState<string>('');
   const [moreReportSemester, setMoreReportSemester] = useState<string>('');
@@ -1909,7 +1909,6 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
                       { id: 'clo_cqi',        label: 'CLO CQI (Instructor-wise)', icon: <BarChart2 /> },
                     ];
                     const poReports = [
-                      { id: 'po_attainment', label: 'PO Attainment (HEC Compliance)', icon: <BarChart2 /> },
                       { id: 'po_direct',     label: 'Direct PO Attainment',           icon: <BarChart2 /> },
                       { id: 'po_indirect',   label: 'Indirect PO Attainment',         icon: <BarChart2 /> },
                       { id: 'cohort_po',     label: 'Cohort Level PO Attainment',     icon: <Award /> },
@@ -1947,7 +1946,7 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
                   <div className="flex flex-wrap gap-4 items-end">
 
                     {/* Program — needed for most reports */}
-                    {['cohort_ga','ga_program','ga_batch','ga_course','ga_student','clo_attainment','co_summary','po_attainment','po_direct','po_indirect','cohort_po','at_risk','gap_analysis'].includes(moreReportType) && (
+                    {['cohort_ga','ga_program','ga_batch','ga_course','ga_student','clo_attainment','co_summary','po_direct','po_indirect','cohort_po','at_risk','gap_analysis'].includes(moreReportType) && (
                       <div className="flex flex-col gap-1">
                         <label className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Programme</label>
                         <select
@@ -2130,7 +2129,7 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
                     )}
 
                     {/* Graduation year for PO Attainment: the years come with the report */}
-                    {(moreReportType === 'po_attainment' || moreReportType === 'po_indirect') && (
+                    {moreReportType === 'po_indirect' && (
                       <div className="flex flex-col gap-1">
                         <label className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Graduates (surveys)</label>
                         <select
@@ -2198,7 +2197,7 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
                           } else if (moreReportType === 'cohort_po') {
                             if (!moreReportProgramId) throw new Error('Please select a programme.');
                             result = await get(`/reports/cohort-po/?programId=${encodeURIComponent(moreReportProgramId)}`);
-                          } else if (moreReportType === 'po_attainment' || moreReportType === 'po_direct' || moreReportType === 'po_indirect') {
+                          } else if (moreReportType === 'po_direct' || moreReportType === 'po_indirect') {
                             if (!moreReportProgramId) throw new Error('Please select a programme.');
                             const params = new URLSearchParams({ programId: moreReportProgramId });
                             // Direct results do not depend on the survey graduates.
@@ -2366,7 +2365,6 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
                       if (moreReportType === 'ga_course' && Array.isArray(moreReportData.offerings)) return <GaCourseReport data={moreReportData} ctx={ctx} offeringIdx={gaCourseOfferingIdx} onOfferingChange={setGaCourseOfferingIdx} />;
                       if (moreReportType === 'cohort_ga' && moreReportData.attributes) return <CohortLevelGaReport data={moreReportData} ctx={ctx} threshold={t} />;
                       if (moreReportType === 'co_summary' && moreReportData.courses) return <CoSummaryReport data={moreReportData} ctx={ctx} threshold={t} />;
-                      if (moreReportType === 'po_attainment' && moreReportData.pos) return <PoAttainmentReport data={moreReportData} ctx={ctx} threshold={t} />;
                       if (moreReportType === 'po_direct' && moreReportData.pos) return <PoDirectReport data={moreReportData} ctx={ctx} threshold={t} />;
                       if (moreReportType === 'po_indirect' && moreReportData.pos) return <PoIndirectReport data={moreReportData} ctx={ctx} threshold={t} />;
                       if (moreReportType === 'cohort_po' && moreReportData.pos) return <CohortLevelPoReport data={moreReportData} ctx={ctx} threshold={t} />;
