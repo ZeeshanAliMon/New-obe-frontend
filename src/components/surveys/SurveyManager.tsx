@@ -108,45 +108,33 @@ const Notice = ({ error, children }: { error?: boolean; children: ReactNode }) =
 function FormsAndMapping({ programs, canEdit }: { programs: ProgramOption[]; canEdit: boolean }) {
   const [programId, setProgramId] = useState(programs[0]?.id || '');
   const [forms, setForms] = useState<SurveyForm[]>([]);
-  const [edits, setEdits] = useState<Record<string, Record<number, string>>>({});
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [editingQuestion, setEditingQuestion] = useState<{ formType: string; no: number; text: string; error?: string } | null>(null);
+  // The row being edited: its wording and what it maps to. A question's mapping
+  // can only be changed after clicking Edit on it.
+  const [editingQuestion, setEditingQuestion] = useState<{ formType: string; no: number; text: string; target: string; error?: string } | null>(null);
   const [savingQuestion, setSavingQuestion] = useState(false);
   const [savedQuestion, setSavedQuestion] = useState<string | null>(null);
 
   useEffect(() => {
     if (!programId) return;
-    setEdits({});
     setEditingQuestion(null);
     setSavedQuestion(null);
     apiService.getSurveyForms(programId).then(d => setForms(d.forms)).catch((e: any) => setMessage({ text: e.message, error: true }));
   }, [programId]);
 
-  const save = async (form: SurveyForm) => {
-    setBusy(form.formType);
-    setMessage(null);
-    try {
-      await apiService.saveSurveyMapping(programId, form.formType, edits[form.formType] || {});
-      const fresh = await apiService.getSurveyForms(programId);
-      setForms(fresh.forms);
-      setEdits(prev => ({ ...prev, [form.formType]: {} }));
-      setMessage({ text: `${form.title} mapping saved. Results already uploaded keep the mapping they were uploaded with.` });
-    } catch (e: any) {
-      setMessage({ text: e.message, error: true });
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const saveQuestion = async () => {
     if (!editingQuestion) return;
-    const { formType, no, text } = editingQuestion;
+    const { formType, no, text, target } = editingQuestion;
+    const current = forms.find(f => f.formType === formType)?.questions.find(q => q.no === no);
+    if (!current) return;
     setSavingQuestion(true);
+    setMessage(null);
     try {
-      const saved = await apiService.saveSurveyQuestion(programId, formType, no, text);
+      let savedText = current.text;
+      if (text.trim() !== current.text) savedText = (await apiService.saveSurveyQuestion(programId, formType, no, text)).text;
+      if (target !== current.target) await apiService.saveSurveyMapping(programId, formType, { [no]: target });
       setForms(prev => prev.map(f => (f.formType !== formType ? f : {
-        ...f, questions: f.questions.map(q => (q.no === no ? { ...q, text: saved.text } : q)),
+        ...f, questions: f.questions.map(q => (q.no === no ? { ...q, text: savedText, target } : q)),
       })));
       setEditingQuestion(null);
       setSavedQuestion(`${formType}-${no}`);
@@ -170,19 +158,11 @@ function FormsAndMapping({ programs, canEdit }: { programs: ProgramOption[]; can
       </div>
       {message && <Notice error={message.error}>{message.text}</Notice>}
       {forms.map(form => {
-        const changed = Object.keys(edits[form.formType] || {}).length > 0;
         return (
           <div key={form.formType} className={panel}>
-            <div className="flex items-center justify-between gap-3 mb-3">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">{form.title}</h3>
-                <p className="text-xs text-slate-500">{form.questions.length} questions · reviews {form.usedFor}</p>
-              </div>
-              {canEdit && (
-                <button onClick={() => save(form)} disabled={!changed || busy === form.formType} className={primary}>
-                  <Save className="w-3.5 h-3.5" /> Save Mapping
-                </button>
-              )}
+            <div className="mb-3">
+              <h3 className="text-sm font-bold text-slate-900">{form.title}</h3>
+              <p className="text-xs text-slate-500">{form.questions.length} questions · reviews {form.usedFor}{canEdit ? ` · click Edit on a question to change its wording or the ${form.usedFor} it maps to` : ''}</p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-slate-700">
@@ -196,10 +176,11 @@ function FormsAndMapping({ programs, canEdit }: { programs: ProgramOption[]; can
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {form.questions.map(q => {
-                    const value = edits[form.formType]?.[q.no] ?? q.target;
                     const questionKey = `${form.formType}-${q.no}`;
                     const isEditing = editingQuestion?.formType === form.formType && editingQuestion.no === q.no;
                     const draft = isEditing ? editingQuestion.text.trim() : '';
+                    const changed = isEditing && (draft !== q.text || editingQuestion.target !== q.target);
+                    const targetName = form.targets.find(t => t.id === q.target)?.name;
                     return (
                       <tr key={q.no}>
                         <td className={td}>{q.no}</td>
@@ -213,28 +194,34 @@ function FormsAndMapping({ programs, canEdit }: { programs: ProgramOption[]; can
                                 maxLength={QUESTION_MAX_LENGTH}
                                 className="w-full bg-white border border-indigo-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                                 value={editingQuestion.text}
-                                onChange={e => setEditingQuestion({ formType: form.formType, no: q.no, text: e.target.value })}
+                                onChange={e => setEditingQuestion(prev => (prev ? { ...prev, text: e.target.value, error: undefined } : prev))}
                                 onKeyDown={e => { if (e.key === 'Escape' && !savingQuestion) setEditingQuestion(null); }}
                               />
                               {editingQuestion.error && <p role="alert" className="text-[11px] font-semibold text-rose-700">{editingQuestion.error}</p>}
-                              <p className="text-[11px] text-slate-500">This wording applies to every programme in the department.</p>
+                              <p className="text-[11px] text-slate-500">The wording applies to every programme in the department; the mapping to this programme only.</p>
                             </div>
                           ) : q.text}
                         </td>
                         <td className={td}>
-                          {canEdit ? (
-                            <select aria-label={`${form.title} question ${q.no} maps to`} className={`${input} w-full`} value={value}
-                              onChange={e => setEdits(prev => ({ ...prev, [form.formType]: { ...(prev[form.formType] || {}), [q.no]: e.target.value } }))}>
+                          {isEditing ? (
+                            <select aria-label={`${form.title} question ${q.no} maps to`} className={`${input} w-full border-indigo-300 bg-white`} value={editingQuestion.target}
+                              onChange={e => setEditingQuestion(prev => (prev ? { ...prev, target: e.target.value, error: undefined } : prev))}>
                               <option value="">Choose {form.usedFor}</option>
                               {form.targets.map(t => <option key={t.id} value={t.id}>{labelOfTarget(t.id)} — {t.name.slice(0, 40)}</option>)}
                             </select>
-                          ) : <span className="font-semibold">{labelOfTarget(value)}</span>}
+                          ) : q.target ? (
+                            <span title={targetName} className="inline-flex max-w-full items-center gap-1 truncate rounded-lg bg-slate-100 px-2.5 py-1.5 font-semibold text-slate-700">
+                              {labelOfTarget(q.target)}{targetName ? <span className="truncate font-normal text-slate-500">— {targetName}</span> : null}
+                            </span>
+                          ) : (
+                            <span className="inline-flex rounded-lg bg-amber-50 px-2.5 py-1.5 font-semibold text-amber-700">Not mapped</span>
+                          )}
                         </td>
                         {canEdit && (
                           <td className={td}>
                             {isEditing ? (
                               <div className="flex items-center gap-1.5">
-                                <button type="button" onClick={saveQuestion} disabled={savingQuestion || !draft || draft === q.text} className={`${rowButton} bg-indigo-700 hover:bg-indigo-800 text-white`}>
+                                <button type="button" onClick={saveQuestion} disabled={savingQuestion || !draft || !changed} className={`${rowButton} bg-indigo-700 hover:bg-indigo-800 text-white`}>
                                   {savingQuestion ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />} Save
                                 </button>
                                 <button type="button" onClick={() => setEditingQuestion(null)} disabled={savingQuestion} className={`${rowButton} border border-slate-300 text-slate-600 hover:bg-slate-50`}>
@@ -246,7 +233,7 @@ function FormsAndMapping({ programs, canEdit }: { programs: ProgramOption[]; can
                                 <button
                                   type="button"
                                   aria-label={`Edit ${form.title} question ${q.no}`}
-                                  onClick={() => { setSavedQuestion(null); setEditingQuestion({ formType: form.formType, no: q.no, text: q.text }); }}
+                                  onClick={() => { setSavedQuestion(null); setEditingQuestion({ formType: form.formType, no: q.no, text: q.text, target: q.target }); }}
                                   disabled={!!editingQuestion}
                                   className={`${rowButton} border border-slate-300 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700`}
                                 >
