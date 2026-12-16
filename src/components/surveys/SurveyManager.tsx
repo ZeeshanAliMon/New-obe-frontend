@@ -2,8 +2,6 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ClipboardList, CloudUpload, Download, FileSpreadsheet, FileUp, Pencil, RefreshCw, Save, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { apiService } from '../../services/apiService';
-import SurveyAnalysisReport from './SurveyAnalysisReport';
-import AlumniSurveyReport from './AlumniSurveyReport';
 import UploadedResponses from './UploadedResponses';
 import { downloadTemplate } from './surveyFiles';
 
@@ -661,156 +659,10 @@ function SurveyResults({ programs }: { programs: ProgramOption[] }) {
   );
 }
 
-function AnalysisReport({ programs, canEdit }: { programs: ProgramOption[]; canEdit: boolean }) {
-  const [formType, setFormType] = useState('exit');
-  // The alumni report is the university's per-programme, per-admission-batch format.
-  const alumni = formType === 'alumni';
-  const [programId, setProgramId] = useState(programs[0]?.id || '');
-  const [year, setYear] = useState('');
-  const [years, setYears] = useState<number[]>([]);
-  const [available, setAvailable] = useState<string[]>([]);
-  const [chosen, setChosen] = useState<string[]>([]);
-  const [data, setData] = useState<any>(null);
-  const [sentTo, setSentTo] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    setData(null);
-    setChosen([]);
-    setYear('');
-    setError(null);
-    const load = alumni ? apiService.getAlumniReport(programId) : apiService.getSurveyAnalysis(formType);
-    load.then(d => { setAvailable(d.available); setYears(d.years || []); }).catch((e: any) => setError(e.message));
-  }, [formType, programId, alumni]);
-
-  const changeYear = (value: string) => {
-    setYear(value);
-    setData(null);
-    setChosen([]);
-    apiService.getSurveyAnalysis(formType, [], value).then(d => setAvailable(d.available)).catch((e: any) => setError(e.message));
-  };
-
-  const generate = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const d = alumni ? await apiService.getAlumniReport(programId, chosen) : await apiService.getSurveyAnalysis(formType, chosen, year);
-      setData(d);
-      setSentTo(Object.fromEntries(d.groups.map((g: any) => [g.key, g.populationSource === 'entered' ? String(g.population) : ''])));
-    } catch (e: any) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveSentTo = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      for (const g of data.groups) {
-        const entered = g.populationSource === 'entered' ? String(g.population) : '';
-        if ((sentTo[g.key] || '').trim() !== entered) await apiService.setSurveyRecipients(formType, g.recipientsKey || g.key, (sentTo[g.key] || '').trim());
-      }
-    } catch (e: any) {
-      setError(e.message);
-      setBusy(false);
-      return;
-    }
-    await generate();
-  };
-  const groupLabel = formType === 'exit' ? 'Graduating Batches' : formType === 'internship' ? 'Programs' : alumni ? 'Batches' : 'Graduation Years';
-  const sentToWord = formType === 'exit' || alumni ? 'students of the batch' : formType === 'internship' ? "students of the interns' batches" : '';
-  const responsesOf = (g: any) => (g.stats ? g.stats.responses : g.responses);
-
-  return (
-    <div className="space-y-4">
-      <div className={`${panel} flex flex-wrap gap-4 items-end`}>
-        <div className="flex flex-col gap-1">
-          <label className={label}>Survey</label>
-          <select aria-label="Analysis survey" className={input} value={formType} onChange={e => setFormType(e.target.value)}>
-            {FORM_TYPES.map(f => <option key={f.id} value={f.id}>{f.title}</option>)}
-          </select>
-        </div>
-        {alumni ? (
-          <div className="flex flex-col gap-1">
-            <label className={label}>Program</label>
-            <select aria-label="Analysis program" className={input} value={programId} onChange={e => setProgramId(e.target.value)}>
-              {programs.map(p => <option key={p.id} value={p.id}>{p.code || p.id.toUpperCase()} - {p.name}</option>)}
-            </select>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1">
-            <label className={label}>{formType === 'internship' ? 'Internship Year' : 'Year'}</label>
-            <select aria-label="Analysis year" className={input} value={year} onChange={e => changeYear(e.target.value)}>
-              <option value="">All years</option>
-              {years.map(y => <option key={y} value={y}>{y}</option>)}
-            </select>
-          </div>
-        )}
-        <div className="flex flex-col gap-1">
-          <label className={label}>{groupLabel} (none ticked = all)</label>
-          <div className="flex flex-wrap gap-3 text-xs text-slate-700 min-h-[34px] items-center">
-            {available.length === 0 && <span className="text-slate-500">No responses uploaded yet.</span>}
-            {available.map(g => (
-              <label key={g} className="flex items-center gap-1.5 cursor-pointer">
-                <input type="checkbox" aria-label={`Include ${g}`} checked={chosen.includes(g)}
-                  onChange={e => setChosen(prev => (e.target.checked ? [...prev, g] : prev.filter(x => x !== g)))} />
-                {g}
-              </label>
-            ))}
-          </div>
-        </div>
-        <button className={primary} disabled={busy || available.length === 0} onClick={generate}>
-          {busy ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ClipboardList className="w-3.5 h-3.5" />} Generate Report
-        </button>
-      </div>
-      {error && <Notice error>{error}</Notice>}
-      {data && data.groups.length > 0 && (
-        <div className={`${panel} space-y-2 print:hidden`}>
-          <h3 className="text-sm font-bold text-slate-900">{alumni ? 'Total alumni of each batch' : 'Responded out of how many'}</h3>
-          <p className="text-xs text-slate-500">
-            Only some people fill in a survey. {canEdit ? 'Enter how many people each survey was sent to' : 'QA enters how many people each survey was sent to'}
-            {sentToWord ? `; left blank, the report counts the ${sentToWord} from admissions.` : '; there is no admissions count for employers, so it must be entered.'}
-          </p>
-          <table className="text-xs">
-            <thead><tr className="text-left text-slate-500"><th className="pr-6 py-1">{groupLabel.replace(/s$/, '')}</th><th className="pr-6">Responded</th><th className="pr-6">Sent to</th><th>Response rate</th></tr></thead>
-            <tbody>
-              {data.groups.map((g: any) => (
-                <tr key={g.key}>
-                  <td className="pr-6 py-1 font-semibold">{g.key}</td>
-                  <td className="pr-6">{responsesOf(g)}</td>
-                  <td className="pr-6">
-                    {canEdit ? (
-                      <input aria-label={`Sent to for ${g.key}`} className={`${input} w-24 py-1`} inputMode="numeric"
-                        placeholder={g.countedStudents ? String(g.countedStudents) : 'Not entered'} value={sentTo[g.key] ?? ''}
-                        onChange={e => setSentTo(prev => ({ ...prev, [g.key]: e.target.value.replace(/[^\d]/g, '') }))} />
-                    ) : (g.population ?? 'Not entered')}
-                  </td>
-                  <td>
-                    {g.population && g.population >= responsesOf(g) ? `${Math.round((responsesOf(g) / g.population) * 100)}%`
-                      : g.population ? <span className="text-red-600 font-semibold">Fewer than responded, please check</span> : '—'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {canEdit && (
-            <button className={primary} disabled={busy} onClick={saveSentTo}><Save className="w-3.5 h-3.5" /> Save and Update Report</button>
-          )}
-        </div>
-      )}
-      {data && <div className={`${panel} qa-print-area`}>{data.program ? <AlumniSurveyReport data={data} /> : <SurveyAnalysisReport data={data} />}</div>}
-    </div>
-  );
-}
-
 export default function SurveyManager({ programs, canEdit }: { programs: ProgramOption[]; canEdit: boolean }) {
   const tabs = [
     ...(canEdit ? [{ id: 'upload', label: 'Upload Responses' }] : []),
     { id: 'results', label: 'Survey Results' },
-    { id: 'analysis', label: 'Analysis Report' },
     { id: 'forms', label: canEdit ? 'Forms & Mapping' : 'Forms' },
   ];
   const [tab, setTab] = useState(tabs[0].id);
@@ -833,7 +685,6 @@ export default function SurveyManager({ programs, canEdit }: { programs: Program
         <>
           {tab === 'upload' && <UploadResponses programs={programs} />}
           {tab === 'results' && <SurveyResults programs={programs} />}
-          {tab === 'analysis' && <AnalysisReport programs={programs} canEdit={canEdit} />}
           {tab === 'forms' && <FormsAndMapping programs={programs} canEdit={canEdit} />}
         </>
       )}
