@@ -295,6 +295,294 @@ export function PoAttainmentReport({ data, ctx, threshold }: { data: any; ctx: R
   );
 }
 
+/* ─────────────────────────── Direct PO Attainment ─────────────────────────── */
+
+export function PoDirectReport({ data, ctx, threshold }: { data: any; ctx: ReportContext; threshold: number }) {
+  const pos: any[] = [...(data.pos || [])].sort((a, b) => lastNum(a.id) - lastNum(b.id));
+  const met = pos.filter(p => p.directStatus === 'Met').length;
+  const fileBase = `Direct_PO_Attainment_${ctx.programCode || data.programId || ''}`;
+
+  return (
+    <ReportDocument
+      title="Direct PO Attainment"
+      subtitle={subtitleOf(ctx)}
+      fileBase={fileBase}
+      kpi={`Met ≥ ${threshold}%`}
+      canExport={pos.length > 0}
+      info={[
+        ['Programme', data.programName ? `${data.programName}${ctx.programCode ? ` (${ctx.programCode})` : ''}` : progLabel(ctx, data.programId)],
+        ['Total POs', pos.length],
+        ['POs Met', `${met} / ${pos.length}`],
+        ['Assessment', 'Direct: course marks, through the GAs mapped to each PO'],
+      ]}
+      notes={[
+        `A GA's direct result is the average of its course scores, a course's score being the percentage of its students who attain the GA.`,
+        `A PO's direct result is the average of the direct results of the GAs mapped to it (GA to PO mapping). It is Met at ${threshold}% or above.`,
+      ]}
+    >
+      {pos.length === 0 ? <p className="text-sm text-red-600 font-bold text-center py-6">No programme outcomes defined.</p> : (
+        <>
+          <table className="w-full border-collapse text-[11.5px]">
+            <thead>
+              <tr className="bg-slate-300">
+                <th className={`${th} w-14`}>PO</th>
+                <th className={th}>Description</th>
+                <th className={`${th} w-14`}>GA</th>
+                <th className={th}>GA Title</th>
+                <th className={`${th} w-20 text-center`}>Courses Attained</th>
+                <th className={`${th} w-16 text-center`}>GA Direct %</th>
+                <th className={`${th} w-16 text-center`}>PO Direct %</th>
+                <th className={`${th} w-20 text-center`}>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pos.map(po => {
+                const gas: any[] = po.contributingGAs || [];
+                const span = Math.max(1, gas.length);
+                const poCells = (
+                  <>
+                    <td className={`${td} font-semibold align-top`} rowSpan={span}>{po.id}</td>
+                    <td className={`${td} align-top`} rowSpan={span}>{po.text}</td>
+                  </>
+                );
+                const resultCells = (
+                  <>
+                    <td className={`${td} text-center font-bold align-middle`} rowSpan={span}>{pct1(po.directPercent)}</td>
+                    <td className={`${td} text-center align-middle ${statusCls(po.directStatus === 'Met')}`} rowSpan={span}>{po.directStatus}</td>
+                  </>
+                );
+                if (gas.length === 0) {
+                  return (
+                    <tr key={po.id}>{poCells}<td className={`${td} text-slate-500`} colSpan={4}>No GA is mapped to this PO.</td>{resultCells}</tr>
+                  );
+                }
+                return gas.map((g, i) => (
+                  <tr key={`${po.id}-${g.gaId}`}>
+                    {i === 0 && poCells}
+                    <td className={`${td} font-semibold`}>{ctx.gaLabel(g.gaId)}</td>
+                    <td className={td}>{g.gaName}</td>
+                    <td className={`${td} text-center`}>{g.mappedCourses ? `${g.coursesAttained ?? 0} / ${g.mappedCourses}` : '—'}</td>
+                    <td className={`${td} text-center`}>{g.mappedCourses ? pct1(g.attainmentPercent) : '—'}</td>
+                    {i === 0 && resultCells}
+                  </tr>
+                ));
+              })}
+            </tbody>
+          </table>
+
+          <ReportChartBlock title="Direct Attainment by PO" subtitle={`${data.programName || progLabel(ctx, data.programId)} — direct result of each programme outcome`} fileBase={fileBase}>
+            <ReportGroupedBarChart
+              categories={pos.map(p => String(p.id))}
+              series={['Direct']}
+              threshold={threshold}
+              showValues
+              value={cat => { const p = pos.find(x => String(x.id) === cat); return p ? num(p.directPercent) : null; }}
+            />
+          </ReportChartBlock>
+        </>
+      )}
+    </ReportDocument>
+  );
+}
+
+/* ────────────────────────── Indirect PO Attainment ────────────────────────── */
+
+const SURVEY_NAMES: Record<string, string> = { alumni: 'Alumni', employer: 'Employer' };
+
+export function PoIndirectReport({ data, ctx, threshold }: { data: any; ctx: ReportContext; threshold: number }) {
+  const pos: any[] = [...(data.pos || [])].sort((a, b) => lastNum(a.id) - lastNum(b.id));
+  const counts = data.responseCounts || {};
+  const withSurvey = pos.filter(p => p.indirectPercent != null);
+  const met = withSurvey.filter(p => p.indirectStatus === 'Met').length;
+  const shown = (v: any) => (v == null ? '—' : pct1(v));
+  const fileBase = `Indirect_PO_Attainment_${ctx.programCode || data.programId || ''}${data.graduationYear ? `_${data.graduationYear}` : ''}`;
+  const SERIES = ['Alumni', 'Employer', 'Indirect'];
+  const key: Record<string, string> = { Alumni: 'alumniPercent', Employer: 'employerPercent', Indirect: 'indirectPercent' };
+
+  return (
+    <ReportDocument
+      title="Indirect PO Attainment"
+      subtitle={subtitleOf(ctx)}
+      fileBase={fileBase}
+      kpi={`Met ≥ ${threshold}%`}
+      canExport={withSurvey.length > 0}
+      info={[
+        ['Programme', data.programName ? `${data.programName}${ctx.programCode ? ` (${ctx.programCode})` : ''}` : progLabel(ctx, data.programId)],
+        ['Graduates', data.graduationYear ? `Graduated ${data.graduationYear}` : 'All graduation years'],
+        ['Survey Responses', `Alumni ${counts.alumni ?? 0}, Employer ${counts.employer ?? 0}`],
+        ['POs Met', withSurvey.length ? `${met} / ${withSurvey.length} with survey data` : 'No survey data'],
+      ]}
+      notes={[
+        'Indirect assessment uses the alumni and employer surveys, the tools the framework lists for POs. Each question is mapped to a PO under Surveys > Forms & Mapping.',
+        `A question's score is the percentage of its responses rated 3 (Good) or above. Alumni % and Employer % average that survey's questions for the PO; Indirect % averages all of them. Met at ${threshold}% or above.`,
+      ]}
+    >
+      {withSurvey.length === 0 ? <p className="text-sm text-red-600 font-bold text-center py-6">No alumni or employer survey responses{data.graduationYear ? ` from graduates of ${data.graduationYear}` : ''}. Upload them under Surveys.</p> : (
+        <>
+          <table className="w-full border-collapse text-[11.5px]">
+            <thead>
+              <tr className="bg-slate-300">
+                <th className={`${th} w-14`}>PO</th>
+                <th className={th}>Description</th>
+                <th className={`${th} w-20 text-center`}>Questions</th>
+                <th className={`${th} w-16 text-center`}>Alumni %</th>
+                <th className={`${th} w-16 text-center`}>Employer %</th>
+                <th className={`${th} w-16 text-center`}>Indirect %</th>
+                <th className={`${th} w-24 text-center`}>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pos.map(po => (
+                <tr key={po.id} className="align-top">
+                  <td className={`${td} font-semibold`}>{po.id}</td>
+                  <td className={td}>{po.text}</td>
+                  <td className={`${td} text-center`}>{(po.questions || []).length || '—'}</td>
+                  <td className={`${td} text-center`}>{shown(po.alumniPercent)}</td>
+                  <td className={`${td} text-center`}>{shown(po.employerPercent)}</td>
+                  <td className={`${td} text-center font-bold`}>{shown(po.indirectPercent)}</td>
+                  <td className={`${td} text-center ${po.indirectStatus ? statusCls(po.indirectStatus === 'Met') : 'text-slate-500'}`}>{po.indirectStatus || 'No survey data'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <ReportChartBlock title="Indirect Attainment by PO" subtitle={`${data.programName || progLabel(ctx, data.programId)} — alumni, employer and indirect`} fileBase={fileBase}>
+            <ReportGroupedBarChart
+              categories={pos.map(p => String(p.id))}
+              series={SERIES}
+              threshold={threshold}
+              value={(cat, s) => { const p = pos.find(x => String(x.id) === cat); const v = p?.[key[s]]; return v == null ? null : num(v); }}
+            />
+          </ReportChartBlock>
+
+          <div data-pdf-block className="space-y-2">
+            <h3 className="text-sm font-bold text-[#1f3864]">Survey Questions by PO</h3>
+            <table className="w-full border-collapse text-[11.5px]">
+              <thead>
+                <tr className="bg-slate-300">
+                  <th className={`${th} w-14`}>PO</th>
+                  <th className={`${th} w-20`}>Survey</th>
+                  <th className={`${th} w-10 text-center`}>Q</th>
+                  <th className={th}>Question</th>
+                  <th className={`${th} w-20 text-center`}>Responses</th>
+                  <th className={`${th} w-20 text-center`}>Rated 3+ %</th>
+                </tr>
+              </thead>
+              <tbody>
+                {withSurvey.flatMap(po => [...(po.questions || [])]
+                  .sort((a: any, b: any) => (a.formType === b.formType ? a.questionNo - b.questionNo : a.formType === 'alumni' ? -1 : 1))
+                  .map((q: any, i: number, all: any[]) => (
+                    <tr key={`${po.id}-${q.formType}-${q.questionNo}`}>
+                      {i === 0 && <td className={`${td} font-semibold align-top`} rowSpan={all.length}>{po.id}</td>}
+                      <td className={td}>{SURVEY_NAMES[q.formType] || q.formType}</td>
+                      <td className={`${td} text-center`}>{q.questionNo}</td>
+                      <td className={td}>{q.text}</td>
+                      <td className={`${td} text-center`}>{q.responses}</td>
+                      <td className={`${td} text-center font-semibold ${num(q.percent) < threshold ? 'text-red-700' : ''}`}>{pct1(q.percent)}</td>
+                    </tr>
+                  )))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </ReportDocument>
+  );
+}
+
+/* ──────────────────────── Cohort Level PO Attainment ──────────────────────── */
+
+export function CohortLevelPoReport({ data, ctx, threshold }: { data: any; ctx: ReportContext; threshold: number }) {
+  const pos: any[] = [...(data.pos || [])].sort((a, b) => lastNum(a.id) - lastNum(b.id));
+  const batches: string[] = data.graduatedBatches || [];
+  const years: number[] = data.graduationYears || [];
+  const counts = data.responseCounts || {};
+  const shown = (v: any) => (v == null ? '—' : pct1(v));
+  const directWeight = num(data.directWeight);
+  const indirectWeight = num(data.indirectWeight);
+  const noSurveys = !pos.some(p => p.indirect != null);
+  const fileBase = `Cohort_Level_PO_${data.programCode || data.programId || ''}`;
+  const SERIES = ['Direct', 'Indirect', 'Combined'];
+  const key: Record<string, string> = { Direct: 'direct', Indirect: 'indirect', Combined: 'combined' };
+
+  return (
+    <ReportDocument
+      title="Cohort Level PO Attainment"
+      subtitle={`${data.departmentName || ''}${data.programCode ? ` (${data.programCode})` : ''}`}
+      fileBase={fileBase}
+      kpi={threshold.toFixed(1)}
+      canExport={batches.length > 0}
+      info={[
+        ['Programme', `${data.programName}${data.programCode ? ` (${data.programCode})` : ''}`],
+        ['Graduated Batches', batches.join(', ') || 'None yet'],
+        ['Students', data.studentCount ?? 0],
+        ['Graduation Years', years.join(', ') || '—'],
+        ['Survey Responses', `Alumni ${counts.alumni ?? 0}, Employer ${counts.employer ?? 0}`],
+        ['Weights', `${directWeight}% direct, ${indirectWeight}% indirect`],
+      ]}
+      notes={[
+        `Direct: the average of the graduated students' direct GA results for the GAs mapped to the PO (GAs with no assessed course are left out).`,
+        `Indirect: the alumni and employer surveys of graduates of ${years.join(', ') || 'the years these batches graduated'}, the percentage of responses rated 3 or above. Met at ${threshold}% or above.`,
+        `Combined: ${directWeight}% direct + ${indirectWeight}% indirect, attained at ${threshold}% or above. The weights are the department's, set under Cohort Level GA Attainment.`,
+      ]}
+    >
+      {batches.length === 0 ? <p className="text-sm text-red-600 font-bold text-center py-6">No batch of this programme has graduated yet. A batch graduates when all its 8th semester courses are finalized.</p> : (
+        <>
+          {noSurveys && indirectWeight > 0 && (
+            <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3 print:hidden">
+              No alumni or employer survey responses from graduates of {years.join(', ')} have been uploaded yet, so the combined result is not available. Upload them under Surveys.
+            </p>
+          )}
+          <table className="w-full border-collapse text-[11.5px]">
+            <thead>
+              <tr className="bg-slate-300">
+                <th className={`${th} w-12`}>PO</th>
+                <th className={th}>Description</th>
+                <th className={`${th} w-40`}>Contributing GAs</th>
+                <th className={`${th} w-14 text-center`}>Direct %</th>
+                <th className={`${th} w-14 text-center`}>Direct KPI</th>
+                <th className={`${th} w-14 text-center`}>Alumni %</th>
+                <th className={`${th} w-16 text-center`}>Employer %</th>
+                <th className={`${th} w-14 text-center`}>Indirect %</th>
+                <th className={`${th} w-16 text-center`}>Indirect KPI</th>
+                <th className={`${th} w-16 text-center`}>Combined %</th>
+                <th className={`${th} w-24 text-center`}>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pos.map(po => (
+                <tr key={po.id} className="align-top">
+                  <td className={`${td} font-semibold`}>{po.id}</td>
+                  <td className={td}>{po.text}</td>
+                  <td className={td}>{(po.contributingGAs || []).length
+                    ? (po.contributingGAs || []).map((g: any) => `${ctx.gaLabel(g.gaId)} (${g.direct == null ? '—' : `${num(g.direct).toFixed(0)}%`})`).join(', ') : '—'}</td>
+                  <td className={`${td} text-center`}>{shown(po.direct)}</td>
+                  <td className={`${td} text-center ${po.direct == null ? '' : statusCls(po.directMet)}`}>{po.direct == null ? '—' : po.directMet ? 'Met' : 'Not Met'}</td>
+                  <td className={`${td} text-center`}>{shown(po.alumni)}</td>
+                  <td className={`${td} text-center`}>{shown(po.employer)}</td>
+                  <td className={`${td} text-center`}>{shown(po.indirect)}</td>
+                  <td className={`${td} text-center ${po.indirect == null ? '' : statusCls(po.indirectMet)}`}>{po.indirect == null ? '—' : po.indirectMet ? 'Met' : 'Not Met'}</td>
+                  <td className={`${td} text-center font-bold`}>{shown(po.combined)}</td>
+                  <td className={`${td} text-center ${po.combined == null ? 'text-slate-500' : statusCls(po.attained)}`}>{po.combined == null ? (po.direct == null ? 'No direct data' : 'No survey data') : po.attained ? 'Attained' : 'Not Attained'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <ReportChartBlock title="Direct, Indirect and Combined by PO" subtitle={`${data.programName} — graduated batches ${batches.join(', ')}`} fileBase={fileBase}>
+            <ReportGroupedBarChart
+              categories={pos.map(p => String(p.id))}
+              series={SERIES}
+              threshold={threshold}
+              value={(cat, s) => { const p = pos.find(x => String(x.id) === cat); const v = p?.[key[s]]; return v == null ? null : num(v); }}
+            />
+          </ReportChartBlock>
+        </>
+      )}
+    </ReportDocument>
+  );
+}
+
 /* ───────────────────────────── At-Risk Students ───────────────────────────── */
 
 export function AtRiskReport({ data, ctx, threshold }: { data: any; ctx: ReportContext; threshold: number }) {
