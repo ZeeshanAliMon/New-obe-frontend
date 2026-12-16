@@ -164,14 +164,20 @@ function FormsAndMapping({ programs, canEdit }: { programs: ProgramOption[]; can
               <h3 className="text-sm font-bold text-slate-900">{form.title}</h3>
               <p className="text-xs text-slate-500">{form.questions.length} questions · reviews {form.usedFor}{canEdit ? ` · click Edit on a question to change its wording or the ${form.usedFor} it maps to` : ''}</p>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-slate-700">
+            {/* Fixed columns: long PO descriptions wrap instead of widening the table. */}
+            <table className="w-full table-fixed text-xs text-slate-700">
+                <colgroup>
+                  <col className="w-12" />
+                  <col />
+                  <col className="w-[36%]" />
+                  {canEdit && <col className="w-44" />}
+                </colgroup>
                 <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider">
                   <tr>
-                    <th className={`${th} w-12`}>No.</th>
+                    <th className={th}>No.</th>
                     <th className={th}>Question</th>
-                    <th className={`${th} w-44`}>Maps to</th>
-                    {canEdit && <th className={`${th} w-40`}>Action</th>}
+                    <th className={th}>Maps to</th>
+                    {canEdit && <th className={th}>Action</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -200,7 +206,7 @@ function FormsAndMapping({ programs, canEdit }: { programs: ProgramOption[]; can
                               {editingQuestion.error && <p role="alert" className="text-[11px] font-semibold text-rose-700">{editingQuestion.error}</p>}
                               <p className="text-[11px] text-slate-500">The wording applies to every programme in the department; the mapping to this programme only.</p>
                             </div>
-                          ) : q.text}
+                          ) : <span className="break-words">{q.text}</span>}
                         </td>
                         <td className={td}>
                           {isEditing ? (
@@ -209,10 +215,15 @@ function FormsAndMapping({ programs, canEdit }: { programs: ProgramOption[]; can
                               <option value="">Choose {form.usedFor}</option>
                               {form.targets.map(t => <option key={t.id} value={t.id}>{labelOfTarget(t.id)} — {t.name.slice(0, 40)}</option>)}
                             </select>
-                          ) : q.target ? (
-                            <span title={targetName} className="inline-flex max-w-full items-center gap-1 truncate rounded-lg bg-slate-100 px-2.5 py-1.5 font-semibold text-slate-700">
-                              {labelOfTarget(q.target)}{targetName ? <span className="truncate font-normal text-slate-500">— {targetName}</span> : null}
-                            </span>
+                          ) : null}
+                          {isEditing && editingQuestion.target ? (
+                            <p className="mt-1 break-words text-[11px] leading-snug text-slate-500">{form.targets.find(t => t.id === editingQuestion.target)?.name}</p>
+                          ) : null}
+                          {isEditing ? null : q.target ? (
+                            <div title={targetName} className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-slate-700">
+                              <span className="font-bold">{labelOfTarget(q.target)}</span>
+                              {targetName && <p className="mt-0.5 line-clamp-2 break-words text-[11px] leading-snug text-slate-500">{targetName}</p>}
+                            </div>
                           ) : (
                             <span className="inline-flex rounded-lg bg-amber-50 px-2.5 py-1.5 font-semibold text-amber-700">Not mapped</span>
                           )}
@@ -250,8 +261,7 @@ function FormsAndMapping({ programs, canEdit }: { programs: ProgramOption[]; can
                     );
                   })}
                 </tbody>
-              </table>
-            </div>
+            </table>
           </div>
         );
       })}
