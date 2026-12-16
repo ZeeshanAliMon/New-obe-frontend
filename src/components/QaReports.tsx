@@ -501,6 +501,9 @@ export function CohortLevelPoReport({ data, ctx, threshold }: { data: any; ctx: 
   const directWeight = num(data.directWeight);
   const indirectWeight = num(data.indirectWeight);
   const noSurveys = !pos.some(p => p.indirect != null);
+  const surveyYears: number[] = data.surveyGraduationYears || [];
+  const usesLatest = data.surveySource === 'latest';
+  const surveyGraduates = surveyYears.length ? `Graduates of ${surveyYears.join(', ')}${usesLatest ? ' (latest surveys)' : ''}` : 'None uploaded';
   const fileBase = `Cohort_Level_PO_${data.programCode || data.programId || ''}`;
   const SERIES = ['Direct', 'Indirect', 'Combined'];
   const key: Record<string, string> = { Direct: 'direct', Indirect: 'indirect', Combined: 'combined' };
@@ -518,11 +521,14 @@ export function CohortLevelPoReport({ data, ctx, threshold }: { data: any; ctx: 
         ['Students', data.studentCount ?? 0],
         ['Graduation Years', years.join(', ') || '—'],
         ['Survey Responses', `Alumni ${counts.alumni ?? 0}, Employer ${counts.employer ?? 0}`],
+        ['Surveys From', surveyGraduates],
         ['Weights', `${directWeight}% direct, ${indirectWeight}% indirect`],
       ]}
       notes={[
         `Direct: the average of the graduated students' direct GA results for the GAs mapped to the PO (GAs with no assessed course are left out).`,
-        `Indirect: the alumni and employer surveys of graduates of ${years.join(', ') || 'the years these batches graduated'}, the percentage of responses rated 3 or above. Met at ${threshold}% or above.`,
+        `Indirect: the alumni and employer surveys, the percentage of responses rated 3 or above. Met at ${threshold}% or above. ${usesLatest
+          ? `Alumni and employers are surveyed a year or more after graduation, so graduates of ${years.join(', ')} have no surveys yet; the latest surveys, of graduates of ${surveyYears.join(', ')}, are used until theirs are uploaded.`
+          : `The surveys are those of graduates of ${surveyYears.join(', ') || years.join(', ') || 'the years these batches graduated'}.`}`,
         `Combined: ${directWeight}% direct + ${indirectWeight}% indirect, attained at ${threshold}% or above. The weights are the department's, set under Cohort Level GA Attainment.`,
       ]}
     >
@@ -530,7 +536,12 @@ export function CohortLevelPoReport({ data, ctx, threshold }: { data: any; ctx: 
         <>
           {noSurveys && indirectWeight > 0 && (
             <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3 print:hidden">
-              No alumni or employer survey responses from graduates of {years.join(', ')} have been uploaded yet, so the combined result is not available. Upload them under Surveys.
+              No alumni or employer survey responses have been uploaded for this programme, so the combined result is not available. Upload them under Surveys.
+            </p>
+          )}
+          {usesLatest && !noSurveys && (
+            <p className="text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 mb-3 print:hidden">
+              Graduates of {years.join(', ')} have not been surveyed yet (alumni and employers are surveyed a year or more after graduation), so the indirect result uses the latest surveys: graduates of {surveyYears.join(', ')}. It switches to this cohort's own surveys once they are uploaded.
             </p>
           )}
           <table className="w-full border-collapse text-[11.5px]">
