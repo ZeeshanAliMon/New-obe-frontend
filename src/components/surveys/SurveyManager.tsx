@@ -54,12 +54,25 @@ const similarity = (a: string, b: string) => {
   return shared / new Set([...A, ...B]).size;
 };
 
-/** The file column of each question: its best match, used once, if it is clearly the same text. */
+/** "Q3" or "Q3 (PO2)", the template's headings: the question's number. */
+const questionNumberOf = (column: string) => {
+  const m = String(column).trim().match(/^Q\s*0*(\d+)(?![\d])/i);
+  return m ? Number(m[1]) : null;
+};
+
+/**
+ * The file column of each question: a template heading by its number ("Q3 (PO2)"),
+ * else its best match by wording, used once, if it is clearly the same text.
+ */
 const matchQuestions = (questions: FormQuestion[], columns: string[]) => {
-  const pairs = questions.flatMap(q => columns.map(c => ({ no: q.no, column: c, score: similarity(q.text, c) })))
-    .filter(p => p.score >= 0.5).sort((a, b) => b.score - a.score);
   const out: Record<number, string> = {};
   const used = new Set<string>();
+  columns.forEach(c => {
+    const no = questionNumberOf(c);
+    if (no && questions.some(q => q.no === no) && out[no] === undefined) { out[no] = c; used.add(c); }
+  });
+  const pairs = questions.flatMap(q => columns.map(c => ({ no: q.no, column: c, score: similarity(q.text, c) })))
+    .filter(p => p.score >= 0.5).sort((a, b) => b.score - a.score);
   pairs.forEach(p => {
     if (out[p.no] === undefined && !used.has(p.column)) { out[p.no] = p.column; used.add(p.column); }
   });
@@ -285,6 +298,9 @@ function UploadResponses({ programs }: { programs: ProgramOption[] }) {
   const [busy, setBusy] = useState(false);
   const [uploads, setUploads] = useState<any[]>([]);
   const [dragging, setDragging] = useState(false);
+  // The template's headings show each question's GA or PO, which differ by programme.
+  const [templateProgram, setTemplateProgram] = useState(programs[0]?.id || '');
+  const [templateForm, setTemplateForm] = useState<SurveyForm | null>(null);
 
   const loadUploads = () => apiService.getSurveyUploads().then(setUploads).catch(() => setUploads([]));
   useEffect(() => { loadUploads(); }, []);
@@ -295,6 +311,14 @@ function UploadResponses({ programs }: { programs: ProgramOption[] }) {
       setQuestions((d.forms.find((f: SurveyForm) => f.formType === formType) || { questions: [] }).questions);
     }).catch(() => setQuestions([]));
   }, [formType, programs[0]?.id]);
+
+  useEffect(() => {
+    setTemplateForm(null);
+    if (!templateProgram) return;
+    apiService.getSurveyForms(templateProgram)
+      .then(d => setTemplateForm(d.forms.find((f: SurveyForm) => f.formType === formType) || null))
+      .catch(() => setTemplateForm(null));
+  }, [formType, templateProgram]);
 
   const applyColumns = (cols: string[]) => {
     const matched = matchQuestions(questions, cols);
@@ -402,8 +426,21 @@ function UploadResponses({ programs }: { programs: ProgramOption[] }) {
             </div>
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2">
               <p className="text-[11px] text-emerald-900 leading-snug">No Microsoft Forms file? Download the template, enter the responses, and upload it here.</p>
-              <button type="button" disabled={!questions.length}
-                onClick={() => downloadTemplate(formType, formTitle, questions)}
+              <div className="flex flex-col gap-1">
+                <label className={`${label} !text-emerald-800`} htmlFor="template-program">Programme</label>
+                <select id="template-program" aria-label="Template programme" className={`${input} w-full bg-white`} value={templateProgram} onChange={e => setTemplateProgram(e.target.value)}>
+                  {programs.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </div>
+              <button type="button" disabled={!templateForm}
+                onClick={() => {
+                  if (!templateForm) return;
+                  const prog = programs.find(p => p.id === templateProgram);
+                  downloadTemplate(formType, formTitle, templateForm.questions.map(q => ({
+                    no: q.no, text: q.text, target: q.target ? labelOfTarget(q.target) : '',
+                    targetName: templateForm.targets.find(t => t.id === q.target)?.name || '',
+                  })), { code: prog?.code || templateProgram.toUpperCase(), name: prog?.name || '' }, templateForm.usedFor);
+                }}
                 className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
                 <FileSpreadsheet className="w-3.5 h-3.5" /> Download {formTitle} Template
               </button>

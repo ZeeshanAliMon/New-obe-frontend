@@ -8,6 +8,11 @@ import * as XLSX from 'xlsx';
  */
 
 export interface SurveyQuestion { no: number; text: string }
+/** A question in a template: its GA or PO label ("PO3") for the programme, if mapped. */
+export interface TemplateQuestion extends SurveyQuestion { target: string; targetName: string }
+
+/** "Q3 (PO2)": the template heading of a question. The upload page reads the number. */
+export const templateHeading = (q: TemplateQuestion) => `Q${q.no}${q.target ? ` (${q.target})` : ''}`;
 
 // The details each form asks for, before its questions, and its comment column.
 const TEMPLATE_COLUMNS: Record<string, { details: string[]; comment: string }> = {
@@ -52,15 +57,17 @@ const width = (heading: string) => ({ wch: Math.min(45, Math.max(12, Math.round(
 
 const save = (book: XLSX.WorkBook, fileName: string) => XLSX.writeFile(book, fileName.replace(/[\\/:*?"<>|]+/g, '_'));
 
-export function downloadTemplate(formType: string, title: string, questions: SurveyQuestion[]) {
+export function downloadTemplate(formType: string, title: string, questions: TemplateQuestion[],
+  program: { code: string; name: string }, usedFor: 'GA' | 'PO') {
   const columns = TEMPLATE_COLUMNS[formType];
   if (!columns) return;
-  const headings = [...columns.details, ...questions.map(q => q.text), columns.comment];
+  const headings = [...columns.details, ...questions.map(templateHeading), columns.comment];
   const sheet = XLSX.utils.aoa_to_sheet([headings]);
   sheet['!cols'] = headings.map(width);
 
   const help: (string | number)[][] = [
     [`${title}: how to fill in this template`],
+    [`Programme: ${program.name ? `${program.name} (${program.code})` : program.code}. Each question heading shows the ${usedFor} it maps to for this programme, e.g. Q1 (${usedFor}1).`],
     [],
     ['1.', 'Enter one response per row in the Responses sheet. Keep the headings as they are.'],
     ['2.', 'Rate each question from 1 to 5: 5 = Excellent, 4 = Very Good, 3 = Good, 2 = Average, 1 = Fail. The words also work.'],
@@ -69,17 +76,19 @@ export function downloadTemplate(formType: string, title: string, questions: Sur
     [],
     ['Column', 'What to write'],
     ...columns.details.map(d => [d, DETAIL_HELP[d] || '']),
-    ...questions.map(q => [`Q${q.no}`, q.text]),
+    [],
+    ['Question', 'Question asked', `${usedFor}`, `${usedFor} description`],
+    ...questions.map(q => [templateHeading(q), q.text, q.target || 'Not mapped', q.targetName]),
     [columns.comment, 'Optional written comments'],
   ];
   const guide = XLSX.utils.aoa_to_sheet(help);
-  guide['!cols'] = [{ wch: 22 }, { wch: 100 }];
+  guide['!cols'] = [{ wch: 22 }, { wch: 70 }, { wch: 12 }, { wch: 80 }];
 
   const book = XLSX.utils.book_new();
   // Responses first: the upload page reads the first sheet.
   XLSX.utils.book_append_sheet(book, sheet, 'Responses');
   XLSX.utils.book_append_sheet(book, guide, 'Instructions');
-  save(book, `${title} Template.xlsx`);
+  save(book, `${title} Template ${program.code}.xlsx`);
 }
 
 export interface UploadDetail {
