@@ -120,6 +120,8 @@ const Notice = ({ error, children }: { error?: boolean; children: ReactNode }) =
 
 function FormsAndMapping({ programs, canEdit }: { programs: ProgramOption[]; canEdit: boolean }) {
   const [programId, setProgramId] = useState(programs[0]?.id || '');
+  // One survey at a time, so its questions are at hand without scrolling past the others.
+  const [shownForm, setShownForm] = useState(FORM_TYPES[0].id);
   const [forms, setForms] = useState<SurveyForm[]>([]);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   // The row being edited: its wording and what it maps to. A question's mapping
@@ -161,16 +163,26 @@ function FormsAndMapping({ programs, canEdit }: { programs: ProgramOption[]; can
   return (
     <div className="space-y-4">
       <div className={panel}>
-        <div className="flex flex-col gap-1 w-64">
-          <label className={label}>Programme</label>
-          <select aria-label="Programme" className={input} value={programId} onChange={e => setProgramId(e.target.value)}>
-            {programs.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+        <div className="flex flex-wrap gap-4">
+          <div className="flex flex-col gap-1 w-64">
+            <label className={label}>Programme</label>
+            <select aria-label="Programme" className={input} value={programId} onChange={e => setProgramId(e.target.value)}>
+              {programs.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1 w-64">
+            <label className={label}>Survey</label>
+            <select aria-label="Survey" className={input} value={shownForm}
+              onChange={e => { if (!savingQuestion) setEditingQuestion(null); setShownForm(e.target.value); }}>
+              {FORM_TYPES.map(f => <option key={f.id} value={f.id}>{f.title}</option>)}
+              <option value="all">All surveys</option>
+            </select>
+          </div>
         </div>
         <p className="text-xs text-slate-500 mt-3">Use these questions in Microsoft Forms, each with answers from 1 to 5 (5 Excellent, 4 Very Good, 3 Good, 2 Average, 1 Fail). Also ask for the Program, and the Batch or Graduation Year.</p>
       </div>
       {message && <Notice error={message.error}>{message.text}</Notice>}
-      {forms.map(form => {
+      {forms.filter(form => shownForm === 'all' || form.formType === shownForm).map(form => {
         return (
           <div key={form.formType} className={panel}>
             <div className="mb-3">
