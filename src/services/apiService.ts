@@ -1529,6 +1529,11 @@ export const apiService = {
     return this._surveyJson(await fetchWithTimeout(`${BASE_URL}/surveys/uploads/`, { headers: getHeaders() }));
   },
 
+  /** One uploaded file's responses, to view or download. */
+  async getSurveyUpload(id: number) {
+    return this._surveyJson(await fetchWithTimeout(`${BASE_URL}/surveys/uploads/${id}/`, { headers: getHeaders() }, 30000));
+  },
+
   async uploadSurveyResponses(payload: { formType: string; year: string; fileName: string; defaultProgramId?: string; defaultBatch?: string; rows: any[]; dryRun: boolean }) {
     return this._surveyJson(await fetchWithTimeout(`${BASE_URL}/surveys/uploads/`, {
       method: 'POST', headers: getHeaders(), body: JSON.stringify(payload),

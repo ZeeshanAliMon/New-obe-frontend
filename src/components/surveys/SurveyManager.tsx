@@ -1,9 +1,11 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ClipboardList, FileUp, Pencil, RefreshCw, Save, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ClipboardList, CloudUpload, Download, FileSpreadsheet, FileUp, Pencil, RefreshCw, Save, X } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { apiService } from '../../services/apiService';
 import SurveyAnalysisReport from './SurveyAnalysisReport';
 import AlumniSurveyReport from './AlumniSurveyReport';
+import UploadedResponses from './UploadedResponses';
+import { downloadTemplate } from './surveyFiles';
 
 /**
  * The four NCEAC surveys. The forms run in Microsoft Forms; QA uploads the
@@ -287,6 +289,7 @@ function UploadResponses({ programs }: { programs: ProgramOption[] }) {
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploads, setUploads] = useState<any[]>([]);
+  const [dragging, setDragging] = useState(false);
 
   const loadUploads = () => apiService.getSurveyUploads().then(setUploads).catch(() => setUploads([]));
   useEffect(() => { loadUploads(); }, []);
@@ -341,6 +344,16 @@ function UploadResponses({ programs }: { programs: ProgramOption[] }) {
   const programMissing = !detailColumns.program && !defaultProgram;
   const yearMissing = !detailColumns.year && !detailColumns.graduationYear && !/^\d{4}$/.test(year.trim());
 
+  const formTitle = FORM_TYPES.find(f => f.id === formType)?.title || 'Survey';
+
+  const clearFile = () => {
+    setCheck(null);
+    setMessage(null);
+    setFileRows([]);
+    setColumns([]);
+    setFileName('');
+  };
+
   const send = async (dryRun: boolean) => {
     setBusy(true);
     setMessage(null);
@@ -384,19 +397,56 @@ function UploadResponses({ programs }: { programs: ProgramOption[] }) {
   return (
     <div className="space-y-4">
       <div className={panel}>
-        <div className="flex flex-wrap gap-4 items-end">
-          <div className="flex flex-col gap-1">
-            <label className={label}>Survey</label>
-            <select aria-label="Survey" className={input} value={formType} onChange={e => setFormType(e.target.value)}>
-              {FORM_TYPES.map(f => <option key={f.id} value={f.id}>{f.title}</option>)}
-            </select>
+        <div className="grid gap-5 md:grid-cols-[minmax(220px,280px)_1fr]">
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <label className={label} htmlFor="survey-form">Survey</label>
+              <select id="survey-form" aria-label="Survey" className={`${input} w-full`} value={formType} onChange={e => setFormType(e.target.value)}>
+                {FORM_TYPES.map(f => <option key={f.id} value={f.id}>{f.title}</option>)}
+              </select>
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2">
+              <p className="text-[11px] text-emerald-900 leading-snug">No Microsoft Forms file? Download the template, enter the responses, and upload it here.</p>
+              <button type="button" disabled={!questions.length}
+                onClick={() => downloadTemplate(formType, formTitle, questions)}
+                className="w-full flex items-center justify-center gap-1.5 px-3 py-2 bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-xl cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+                <FileSpreadsheet className="w-3.5 h-3.5" /> Download {formTitle} Template
+              </button>
+            </div>
           </div>
+
           <div className="flex flex-col gap-1">
-            <label className={label}>Response File</label>
-            <input aria-label="Response file" type="file" accept=".xlsx,.xls,.csv" className="text-xs" onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
+            <span className={label}>Response File</span>
+            <label
+              onDragOver={e => { e.preventDefault(); setDragging(true); }}
+              onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false); }}
+              onDrop={e => { e.preventDefault(); setDragging(false); onFile(e.dataTransfer.files?.[0]); }}
+              className={`relative flex-1 min-h-[150px] flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-6 text-center cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-indigo-500 ${
+                dragging ? 'border-indigo-500 bg-indigo-50' : fileName ? 'border-emerald-300 bg-emerald-50/50 hover:border-emerald-400' : 'border-slate-300 bg-slate-50 hover:border-indigo-400 hover:bg-indigo-50/40'}`}>
+              <input aria-label="Response file" type="file" accept=".xlsx,.xls,.csv" className="sr-only" onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
+              {fileName ? (
+                <>
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><FileSpreadsheet className="w-5 h-5" /></span>
+                  <span className="text-sm font-bold text-slate-800 break-all">{fileName}</span>
+                  <span className="text-xs text-slate-500">{fileRows.length} responses read · click or drop to choose another file</span>
+                  <button type="button" aria-label="Remove the file" title="Remove the file"
+                    onClick={e => { e.preventDefault(); e.stopPropagation(); clearFile(); }}
+                    className="absolute top-2 right-2 p-1.5 rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-700 cursor-pointer">
+                    <X className="w-4 h-4" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className={`flex h-11 w-11 items-center justify-center rounded-full ${dragging ? 'bg-indigo-600 text-white' : 'bg-indigo-100 text-indigo-700'}`}><CloudUpload className="w-5 h-5" /></span>
+                  <span className="text-sm font-bold text-slate-800">{dragging ? 'Drop the file here' : 'Drag and drop the response file here'}</span>
+                  <span className="text-xs text-slate-500">or <span className="font-bold text-indigo-700 underline underline-offset-2">browse your computer</span></span>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Excel (.xlsx, .xls) or CSV</span>
+                </>
+              )}
+            </label>
           </div>
         </div>
-        <p className="text-xs text-slate-500 mt-3">In Microsoft Forms, open Responses and choose Open results in Excel. Each response keeps its own year, from a column like Internship Year. Saving replaces the responses already saved for the years in the file, so a file with every year can be uploaded again without counting anything twice.</p>
+        <p className="text-xs text-slate-500 mt-4">In Microsoft Forms, open Responses and choose Open results in Excel. Each response keeps its own year, from a column like Internship Year. Saving replaces the responses already saved for the years in the file, so a file with every year can be uploaded again without counting anything twice.</p>
       </div>
 
       {message && <Notice error={message.error}>{message.text}</Notice>}
@@ -484,30 +534,11 @@ function UploadResponses({ programs }: { programs: ProgramOption[] }) {
       )}
 
       <div className={panel}>
-        <h3 className="text-sm font-bold text-slate-900 mb-3">Uploaded Responses</h3>
-        {uploads.length === 0 ? <p className="text-xs text-slate-500">Nothing has been uploaded yet.</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-slate-700">
-              <thead className="bg-slate-50 text-slate-500 uppercase text-[10px] tracking-wider">
-                <tr><th className={th}>Survey</th><th className={th}>Years</th><th className={th}>Responses</th><th className={th}>File</th><th className={th}>Uploaded</th><th className={th}></th></tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {uploads.map(u => (
-                  <tr key={u.id}>
-                    <td className={`${td} font-semibold`}>{u.formTitle}</td>
-                    <td className={td}>{(u.years || []).join(', ')}</td>
-                    <td className={td}>{u.responses}</td>
-                    <td className={td}>{u.fileName || '—'}</td>
-                    <td className={td}>{new Date(u.uploadedAt).toLocaleDateString('en-GB')}{u.uploadedBy ? ` · ${u.uploadedBy}` : ''}</td>
-                    <td className={`${td} text-right`}>
-                      <button aria-label={`Delete ${u.formTitle} ${(u.years || []).join(' ')}`} onClick={() => remove(u)} className="p-1 rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <div className="mb-3">
+          <h3 className="text-sm font-bold text-slate-900">Uploaded Responses</h3>
+          <p className="text-xs text-slate-500">Click a file to see its responses. Download it as Excel with <Download className="inline w-3 h-3 -mt-0.5" />.</p>
+        </div>
+        <UploadedResponses uploads={uploads} onDelete={remove} />
       </div>
     </div>
   );
