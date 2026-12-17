@@ -35,7 +35,6 @@ import { Student, Course, Program, Department, InstructorCourse, GA } from '../t
 import { apiService } from '../services/apiService';
 import { buildStudentMarkKeys, computeCourseAggregate, getCourseLetterGrade } from '../utils/grading';
 import { getRegNoPreview } from '../utils/regNo';
-import { ChartCard, HBarChart } from './charts/ReportCharts';
 import StudentGaTranscriptTab from './StudentGaTranscriptTab';
 
 const normalizeRegNo = (reg: string) => {
@@ -787,9 +786,6 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
 
   useEffect(() => {
     if (!activeRegNo) return;
-    
-    setOpenCloCourses({});
-    setOpenGaCourses({});
     
     const fetchReports = async () => {
       try {
@@ -2203,19 +2199,7 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
     return { course, rows, attained, average };
   }), [enrolledCoursesWithGrades, gas]);
 
-  // Expanded course sections on the CLO / GA tabs. The first course that has
-  // data opens by default, like the latest semester on the transcript tab.
-  const [openCloCourses, setOpenCloCourses] = useState<Record<string, boolean>>({});
-  const [openGaCourses, setOpenGaCourses] = useState<Record<string, boolean>>({});
   const courseKey = (c: any) => String(c.id || c.code);
-  useEffect(() => {
-    const first = cloRowsByCourse.find(x => x.rows.length > 0);
-    if (first) setOpenCloCourses(prev => (Object.keys(prev).length ? prev : { [courseKey(first.course)]: true }));
-  }, [cloRowsByCourse]);
-  useEffect(() => {
-    const first = gaRowsByCourse.find(x => x.rows.length > 0);
-    if (first) setOpenGaCourses(prev => (Object.keys(prev).length ? prev : { [courseKey(first.course)]: true }));
-  }, [gaRowsByCourse]);
 
   // Downloadable CLO / GA attainment reports. Setting this renders an off-screen
   // report document; the effect below captures it and clears the flag.
@@ -2258,6 +2242,156 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
       </div>
     );
   }
+
+  // The CLO / GA attainment report as a document: shown on the tab and
+  // captured as-is for the PDF download.
+  const renderAttainmentReport = (kind: 'clo' | 'ga') => (
+    <>
+            <div className="flex flex-col items-center mb-6 border-b border-black pb-4">
+              <img src="/iqralogo.png" alt="Iqra University Logo" className="h-16 w-auto object-contain mb-2" referrerPolicy="no-referrer" />
+              <h1 className="text-lg font-black tracking-widest text-black uppercase font-mono">
+                {kind === 'clo' ? 'Unofficial CLO Attainment Report' : 'Unofficial Direct Assessment of GA Report'}
+              </h1>
+            </div>
+
+            <div className="grid grid-cols-2 gap-x-8 gap-y-1.5 mb-6 text-[11px] font-mono border-b border-black/20 pb-4">
+              {[
+                ['STUDENT NAME', activeStudent?.name],
+                ['DEPARTMENT', activeDepartment?.name || '—'],
+                ['REG NUMBER', activeStudent?.regNo || activeRegNo],
+                ['PROGRAM', activeDegreeTitle || '—'],
+              ].map(([label, value]) => (
+                <div key={label as string} className="grid grid-cols-[7.5rem_1fr] gap-2 items-baseline">
+                  <span className="font-bold text-slate-500">{label}:</span>
+                  <span className="font-extrabold text-black uppercase break-words">{value}</span>
+                </div>
+              ))}
+            </div>
+
+            {(() => {
+              const list = kind === 'clo' ? cloRowsByCourse : gaRowsByCourse;
+              const withData = list.filter((x: any) => x.rows.length > 0);
+              const total = withData.reduce((a: number, x: any) => a + x.rows.length, 0);
+              const got = withData.reduce((a: number, x: any) => a + x.attained, 0);
+              return (
+                <div className="mb-5 text-[11px] font-mono border border-black/40 px-3 py-2 flex flex-wrap justify-between gap-2">
+                  <span className="font-bold uppercase">Summary</span>
+                  <span>
+                    {kind === 'clo'
+                      ? `${got} of ${total} CLOs attained across ${withData.length} course${withData.length === 1 ? '' : 's'}`
+                      : `${gaAttainmentProfile.filter(g => g.attained).length} of ${gaAttainmentProfile.length} GAs attained overall`}
+                    {total ? ` (${Math.round((got / total) * 100)}% of course ${kind === 'clo' ? 'CLOs' : 'GA results'})` : ''}
+                  </span>
+                </div>
+              );
+            })()}
+
+            {kind === 'ga' && gaAttainmentProfile.length > 0 && (
+              <div data-pdf-block="" className="mb-6">
+                <div className="border-b-2 border-black pb-1 mb-1 text-[11px] font-mono font-black uppercase">
+                  Overall Direct Assessment of GA
+                </div>
+                <table className="w-full border-collapse text-[10px] font-mono leading-normal">
+                  <thead>
+                    <tr className="text-left border-b border-black/40">
+                      <th className="py-1.5 pr-3 font-bold uppercase w-[90px]">GA Code</th>
+                      <th className="py-1.5 pr-3 font-bold uppercase">Graduate Attribute</th>
+                      <th className="py-1.5 pr-3 font-bold uppercase w-[50px] text-center">CLOs</th>
+                      <th className="py-1.5 pr-3 font-bold uppercase w-[60px] text-center">Courses</th>
+                      <th className="py-1.5 pr-3 font-bold uppercase w-[80px] text-right">Attainment</th>
+                      <th className="py-1.5 font-bold uppercase w-[95px] text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {gaAttainmentProfile.map(g => (
+                      <tr key={g.id} className="border-b border-black/10 align-top">
+                        <td className="py-1.5 pr-3 font-bold">{formatGACodeToStandard(g.id)}</td>
+                        <td className="py-1.5 pr-3 break-words">{g.name}</td>
+                        <td className="py-1.5 pr-3 text-center">{g.contributingCount}</td>
+                        <td className="py-1.5 pr-3 text-center">{g.coursesList.length}</td>
+                        <td className="py-1.5 pr-3 text-right">{Number(g.score).toFixed(1)}%</td>
+                        <td className="py-1.5 text-right font-bold">{g.attained ? 'ATTAINED' : 'NOT ATTAINED'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="mt-4 text-[11px] font-mono font-black uppercase">By Course</div>
+              </div>
+            )}
+
+            {(kind === 'clo' ? cloRowsByCourse : gaRowsByCourse).map(({ course, rows, attained }: any) => (
+              <div key={courseKey(course)} data-pdf-block="" className="mb-5">
+                <div className="flex justify-between items-baseline gap-4 border-b-2 border-black pb-1 mb-1 text-[11px] font-mono">
+                  <span className="font-black uppercase">{course.code} — {course.title}</span>
+                  <span className="font-bold whitespace-nowrap">
+                    {rows.length ? `${attained}/${rows.length} ATTAINED` : '—'}
+                  </span>
+                </div>
+                {rows.length === 0 ? (
+                  <p className="text-[10px] font-mono text-slate-500 py-1">
+                    {kind === 'clo' ? 'No CLOs recorded for this course.' : 'No CLOs of this course are mapped to a Graduate Attribute.'}
+                  </p>
+                ) : (
+                  <table className="w-full border-collapse text-[10px] font-mono leading-normal">
+                    <thead>
+                      <tr className="text-left border-b border-black/40">
+                        {kind === 'clo' ? (
+                          <>
+                            <th className="py-1.5 pr-3 font-bold uppercase w-[60px]">CLO</th>
+                            <th className="py-1.5 pr-3 font-bold uppercase">Learning Outcome</th>
+                            <th className="py-1.5 pr-3 font-bold uppercase w-[150px]">Mapped GA</th>
+                            <th className="py-1.5 pr-3 font-bold uppercase w-[80px] text-right">Attainment</th>
+                            <th className="py-1.5 font-bold uppercase w-[95px] text-right">Status</th>
+                          </>
+                        ) : (
+                          <>
+                            <th className="py-1.5 pr-3 font-bold uppercase w-[90px]">GA Code</th>
+                            <th className="py-1.5 pr-3 font-bold uppercase">Graduate Attribute</th>
+                            <th className="py-1.5 pr-3 font-bold uppercase w-[50px] text-center">CLOs</th>
+                            <th className="py-1.5 pr-3 font-bold uppercase w-[80px] text-right">Attainment</th>
+                            <th className="py-1.5 font-bold uppercase w-[95px] text-right">Status</th>
+                          </>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r: any, i: number) => (
+                        <tr key={i} className="border-b border-black/10 align-top">
+                          {kind === 'clo' ? (
+                            <>
+                              <td className="py-1.5 pr-3 font-bold">{r.code}</td>
+                              <td className="py-1.5 pr-3 break-words">{r.description}</td>
+                              <td className="py-1.5 pr-3 break-words">{r.gaId ? `${r.gaId}${r.gaName ? ' — ' + r.gaName : ''}` : '—'}</td>
+                              <td className="py-1.5 pr-3 text-right">{r.percentage}%</td>
+                              <td className="py-1.5 text-right font-bold">{r.attained ? 'ATTAINED' : 'NOT ATTAINED'}</td>
+                            </>
+                          ) : (
+                            <>
+                              <td className="py-1.5 pr-3 font-bold">{r.id}</td>
+                              <td className="py-1.5 pr-3 break-words">{r.name}</td>
+                              <td className="py-1.5 pr-3 text-center">{r.cloCount}</td>
+                              <td className="py-1.5 pr-3 text-right">{Number(r.score).toFixed(1)}%</td>
+                              <td className="py-1.5 text-right font-bold">{r.attained ? 'ATTAINED' : 'NOT ATTAINED'}</td>
+                            </>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            ))}
+
+            <div className="mt-6 pt-4 border-t-2 border-black flex justify-between items-start text-[10px] font-mono">
+              <div className="font-bold">ATTAINED = 50% OR ABOVE</div>
+              <div className="text-right text-[8px] text-slate-500">
+                * IQRA UNIVERSITY UNOFFICIAL PORTAL ATTAINMENT REPORT *
+                <br />
+                DATE PRINTED: {new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}
+              </div>
+            </div>
+    </>
+  );
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-800 flex flex-col font-sans">
@@ -2649,9 +2783,8 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
 
             {activeTab === 'ga_transcript' && <StudentGaTranscriptTab regNo={activeRegNo} />}
 
-            {/* CLO ATTAINMENT — same layout as the Semester Transcript tab: one
-                collapsible section per course with a compact table, plus a PDF
-                download. Replaces the course dropdown and attainment cards. */}
+            {/* CLO ATTAINMENT — shown as the report document itself (the same one the
+                PDF download produces): every course's CLO table, no charts. */}
             {activeTab === 'obe_clo' && (
               <motion.div
                 key="clo-tab"
@@ -2666,18 +2799,6 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
                     <p className="text-xs text-slate-500 mt-0.5">Course Learning Outcomes for each course. 50% or above means the outcome is attained.</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {cloRowsByCourse.length > 0 && (
-                      <button
-                        onClick={() => {
-                          const keys = cloRowsByCourse.map(x => courseKey(x.course));
-                          const allOpen = keys.every(k => openCloCourses[k]);
-                          setOpenCloCourses(Object.fromEntries(keys.map(k => [k, !allOpen])));
-                        }}
-                        className="text-xs font-semibold text-slate-600 hover:text-indigo-700 px-3 py-2 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        {cloRowsByCourse.every(x => openCloCourses[courseKey(x.course)]) ? 'Collapse all' : 'Expand all'}
-                      </button>
-                    )}
                     <button
                       onClick={() => setExportingReport('clo')}
                       disabled={exportingReport !== null || cloRowsByCourse.every(x => x.rows.length === 0)}
@@ -2689,109 +2810,24 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
                   </div>
                 </div>
 
-                {cloRowsByCourse.some(x => x.rows.length > 0) && (() => {
-                  const withData = cloRowsByCourse.filter(x => x.rows.length > 0);
-                  const totalClos = withData.reduce((a, x) => a + x.rows.length, 0);
-                  const attainedClos = withData.reduce((a, x) => a + x.attained, 0);
-                  return (
-                    <ChartCard
-                      title="CLOs attained by course"
-                      subtitle={`${attainedClos} of ${totalClos} CLOs attained across ${withData.length} course${withData.length === 1 ? '' : 's'} (${totalClos ? Math.round((attainedClos / totalClos) * 100) : 0}%)`}
-                    >
-                      <HBarChart showThreshold={false} passLabel="All CLOs attained" failLabel="Some CLOs not attained"
-                        items={withData.map(x => ({ label: String(x.course.code), detail: x.course.title, value: Math.round((x.attained / x.rows.length) * 100), pass: x.attained === x.rows.length, extra: [`${x.attained} of ${x.rows.length} CLOs attained`] }))} />
-                    </ChartCard>
-                  );
-                })()}
-
-                {cloRowsByCourse.length === 0 && (
+                {cloRowsByCourse.length === 0 ? (
                   <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
                     <BookOpen className="w-10 h-10 text-slate-300 mx-auto mb-2" />
                     <h3 className="text-sm font-bold text-slate-700">No Registered Courses</h3>
                     <p className="text-xs text-slate-500 mt-1">No course registrations were found for your student profile.</p>
                   </div>
-                )}
-
-                {cloRowsByCourse.map(({ course, rows, attained }) => {
-                  const key = courseKey(course);
-                  const isOpen = !!openCloCourses[key];
-                  return (
-                    <div key={key} className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                      <button
-                        type="button"
-                        aria-expanded={isOpen}
-                        onClick={() => setOpenCloCourses(prev => ({ ...prev, [key]: !isOpen }))}
-                        className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-slate-50 transition-colors cursor-pointer"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <ChevronDown className={`h-4 w-4 text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-slate-900 truncate">
-                              <span className="font-mono text-xs text-indigo-700 mr-2">{course.code}</span>{course.title}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              {rows.length ? `${attained} of ${rows.length} CLOs attained` : 'No CLOs recorded yet'}
-                            </p>
-                          </div>
-                        </div>
-                      </button>
-
-                      {isOpen && (rows.length > 0 ? (
-                        <div className="border-t border-slate-200 overflow-x-auto">
-                          <div className="px-4 sm:px-5 pt-4 pb-2">
-                            <HBarChart threshold={50} passLabel="Attained" failLabel="Not attained"
-                              items={rows.map((r: any) => ({ label: String(r.code), detail: r.description, value: r.percentage, pass: r.attained }))} />
-                          </div>
-                          <table className="w-full text-sm">
-                            <thead>
-                              <tr className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
-                                    <th className="text-left font-semibold px-4 sm:px-5 py-2.5 w-20">CLO</th>
-                                    <th className="text-left font-semibold px-3 py-2.5">Learning Outcome</th>
-                                    <th className="hidden md:table-cell text-left font-semibold px-3 py-2.5">Mapped GA</th>
-                                    <th className="text-right font-semibold px-3 py-2.5 w-36">Attainment</th>
-                                    <th className="text-center font-semibold px-4 sm:px-5 py-2.5 w-32">Status</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                  {rows.map((r: any, i: number) => (
-                                    <tr key={`${r.code}-${i}`} className="hover:bg-slate-50/60 align-top">
-                                      <td className="px-4 sm:px-5 py-3 font-mono text-xs font-semibold text-indigo-700 whitespace-nowrap">{r.code}</td>
-                                      <td className="px-3 py-3 text-slate-700">{r.description}</td>
-                                      <td className="hidden md:table-cell px-3 py-3 text-slate-600 text-xs">
-                                        {r.gaId ? <><span className="font-mono font-semibold text-slate-800">{r.gaId}</span>{r.gaName ? <span className="block text-slate-500">{r.gaName}</span> : null}</> : '—'}
-                                      </td>
-                                      <td className="px-3 py-3">
-                                        <div className="flex items-center justify-end gap-2">
-                                          <div className="hidden sm:block w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                            <div className={`h-full rounded-full ${r.attained ? 'bg-blue-500' : 'bg-amber-500'}`} style={{ width: `${Math.min(100, Math.max(0, r.percentage))}%` }} />
-                                          </div>
-                                          <span className="font-mono text-slate-800 w-10 text-right">{r.percentage}%</span>
-                                        </div>
-                                      </td>
-                                      <td className="px-4 sm:px-5 py-3 text-center">
-                                        <span className={`inline-block px-2 py-0.5 text-[11px] font-bold rounded border whitespace-nowrap ${r.attained ? 'bg-blue-50 text-blue-800 border-blue-200' : 'bg-red-50 text-red-800 border-red-200'}`}>
-                                          {r.attained ? 'Attained' : 'Not Attained'}
-                                        </span>
-                                      </td>
-                                    </tr>
-                                  ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      ) : (
-                        <div className="border-t border-slate-200 px-5 py-4 text-xs text-slate-500">
-                          {'No CLOs have been defined for this course yet.'}
-                        </div>
-                      ))}
+                ) : (
+                  <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto">
+                    <div className="mx-auto px-6 sm:px-10 py-8 text-black font-sans leading-relaxed antialiased min-w-[720px] max-w-[900px]">
+                      {renderAttainmentReport('clo')}
                     </div>
-                  );
-                })}
+                  </div>
+                )}
               </motion.div>
             )}
 
-            {/* GA ATTAINMENT — same layout as the Semester Transcript tab: one
-                collapsible section per course with a compact table, plus a PDF
-                download. Replaces the course dropdown and attainment cards. */}
+            {/* GA ATTAINMENT — shown as the report document itself: the overall GA
+                table, then each course's GA table, no charts. */}
             {activeTab === 'ga_attainment' && (
               <motion.div
                 key="ga-tab"
@@ -2806,18 +2842,6 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
                     <p className="text-xs text-slate-500 mt-0.5">Graduate Attributes each course contributes to, averaged from its mapped CLOs. 50% or above is attained.</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {gaRowsByCourse.length > 0 && (
-                      <button
-                        onClick={() => {
-                          const keys = gaRowsByCourse.map(x => courseKey(x.course));
-                          const allOpen = keys.every(k => openGaCourses[k]);
-                          setOpenGaCourses(Object.fromEntries(keys.map(k => [k, !allOpen])));
-                        }}
-                        className="text-xs font-semibold text-slate-600 hover:text-indigo-700 px-3 py-2 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        {gaRowsByCourse.every(x => openGaCourses[courseKey(x.course)]) ? 'Collapse all' : 'Expand all'}
-                      </button>
-                    )}
                     <button
                       onClick={() => setExportingReport('ga')}
                       disabled={exportingReport !== null || gaRowsByCourse.every(x => x.rows.length === 0)}
@@ -2829,99 +2853,19 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
                   </div>
                 </div>
 
-                {gaAttainmentProfile.length > 0 && (() => {
-                  const attainedGas = gaAttainmentProfile.filter(g => g.attained).length;
-                  return (
-                    <ChartCard
-                      title="Overall direct assessment of GA"
-                      subtitle={`${attainedGas} of ${gaAttainmentProfile.length} GAs attained (${Math.round((attainedGas / gaAttainmentProfile.length) * 100)}%) — average of the mapped CLOs across all your courses`}
-                    >
-                      <HBarChart threshold={50} passLabel="Attained (50% or above)" failLabel="Not attained"
-                        items={gaAttainmentProfile.map(g => ({ label: formatGACodeToStandard(g.id), detail: g.name, value: g.score, pass: g.attained, extra: [`${g.contributingCount} CLO${g.contributingCount === 1 ? '' : 's'} from ${g.coursesList.length} course${g.coursesList.length === 1 ? '' : 's'}`] }))} />
-                    </ChartCard>
-                  );
-                })()}
-
-                {gaRowsByCourse.length === 0 && (
+                {gaRowsByCourse.length === 0 ? (
                   <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
                     <BookOpen className="w-10 h-10 text-slate-300 mx-auto mb-2" />
                     <h3 className="text-sm font-bold text-slate-700">No Registered Courses</h3>
                     <p className="text-xs text-slate-500 mt-1">No course registrations were found for your student profile.</p>
                   </div>
-                )}
-
-                {gaRowsByCourse.map(({ course, rows, attained }) => {
-                  const key = courseKey(course);
-                  const isOpen = !!openGaCourses[key];
-                  return (
-                    <div key={key} className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                      <button
-                        type="button"
-                        aria-expanded={isOpen}
-                        onClick={() => setOpenGaCourses(prev => ({ ...prev, [key]: !isOpen }))}
-                        className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-slate-50 transition-colors cursor-pointer"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <ChevronDown className={`h-4 w-4 text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-slate-900 truncate">
-                              <span className="font-mono text-xs text-indigo-700 mr-2">{course.code}</span>{course.title}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              {rows.length ? `${attained} of ${rows.length} GAs attained` : 'No GAs recorded yet'}
-                            </p>
-                          </div>
-                        </div>
-                      </button>
-
-                      {isOpen && (rows.length > 0 ? (
-                        <div className="border-t border-slate-200 overflow-x-auto">
-                          <div className="px-4 sm:px-5 pt-4 pb-2">
-                            <HBarChart threshold={50} passLabel="Attained" failLabel="Not attained"
-                              items={rows.map((r: any) => ({ label: formatGACodeToStandard(r.id), detail: r.name, value: r.score, pass: r.attained, extra: [`${r.cloCount} CLO${r.cloCount === 1 ? '' : 's'}`] }))} />
-                          </div>
-                          <table className="w-full text-sm">
-                            <thead>
-                              <tr className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
-                                    <th className="text-left font-semibold px-4 sm:px-5 py-2.5 w-24">GA Code</th>
-                                    <th className="text-left font-semibold px-3 py-2.5">Graduate Attribute</th>
-                                    <th className="hidden sm:table-cell text-center font-semibold px-3 py-2.5 w-24">CLOs</th>
-                                    <th className="text-right font-semibold px-3 py-2.5 w-36">Attainment</th>
-                                    <th className="text-center font-semibold px-4 sm:px-5 py-2.5 w-32">Status</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                  {rows.map((r: any, i: number) => (
-                                    <tr key={`${r.id}-${i}`} className="hover:bg-slate-50/60">
-                                      <td className="px-4 sm:px-5 py-3 font-mono text-xs font-semibold text-blue-700 whitespace-nowrap">{r.id}</td>
-                                      <td className="px-3 py-3 text-slate-800 font-medium">{r.name}</td>
-                                      <td className="hidden sm:table-cell px-3 py-3 text-center font-mono text-slate-600">{r.cloCount}</td>
-                                      <td className="px-3 py-3">
-                                        <div className="flex items-center justify-end gap-2">
-                                          <div className="hidden sm:block w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                            <div className={`h-full rounded-full ${r.attained ? 'bg-blue-500' : 'bg-amber-500'}`} style={{ width: `${Math.min(100, Math.max(0, r.score))}%` }} />
-                                          </div>
-                                          <span className="font-mono text-slate-800 w-14 text-right">{Number(r.score).toFixed(1)}%</span>
-                                        </div>
-                                      </td>
-                                      <td className="px-4 sm:px-5 py-3 text-center">
-                                        <span className={`inline-block px-2 py-0.5 text-[11px] font-bold rounded border whitespace-nowrap ${r.attained ? 'bg-blue-50 text-blue-800 border-blue-200' : 'bg-red-50 text-red-800 border-red-200'}`}>
-                                          {r.attained ? 'Attained' : 'Not Attained'}
-                                        </span>
-                                      </td>
-                                    </tr>
-                                  ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      ) : (
-                        <div className="border-t border-slate-200 px-5 py-4 text-xs text-slate-500">
-                          {'None of this course\u2019s CLOs are mapped to a Graduate Attribute yet.'}
-                        </div>
-                      ))}
+                ) : (
+                  <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto">
+                    <div className="mx-auto px-6 sm:px-10 py-8 text-black font-sans leading-relaxed antialiased min-w-[720px] max-w-[900px]">
+                      {renderAttainmentReport('ga')}
                     </div>
-                  );
-                })}
+                  </div>
+                )}
               </motion.div>
             )}
 
@@ -2993,98 +2937,7 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
       {exportingReport && (
         <div aria-hidden="true" style={{ position: 'fixed', left: '-10000px', top: 0, width: '800px', pointerEvents: 'none' }}>
           <div id="attainment-report-area" className="bg-white text-black font-sans leading-relaxed antialiased" style={{ width: '800px' }}>
-            <div className="flex flex-col items-center mb-6 border-b border-black pb-4">
-              <img src="/iqralogo.png" alt="Iqra University Logo" className="h-16 w-auto object-contain mb-2" referrerPolicy="no-referrer" />
-              <h1 className="text-lg font-black tracking-widest text-black uppercase font-mono">
-                {exportingReport === 'clo' ? 'Unofficial CLO Attainment Report' : 'Unofficial Direct Assessment of GA Report'}
-              </h1>
-            </div>
-
-            <div className="grid grid-cols-2 gap-x-8 gap-y-1.5 mb-6 text-[11px] font-mono border-b border-black/20 pb-4">
-              {[
-                ['STUDENT NAME', activeStudent?.name],
-                ['DEPARTMENT', activeDepartment?.name || '—'],
-                ['REG NUMBER', activeStudent?.regNo || activeRegNo],
-                ['PROGRAM', activeDegreeTitle || '—'],
-              ].map(([label, value]) => (
-                <div key={label as string} className="grid grid-cols-[7.5rem_1fr] gap-2 items-baseline">
-                  <span className="font-bold text-slate-500">{label}:</span>
-                  <span className="font-extrabold text-black uppercase break-words">{value}</span>
-                </div>
-              ))}
-            </div>
-
-            {(exportingReport === 'clo' ? cloRowsByCourse : gaRowsByCourse).map(({ course, rows, attained }: any) => (
-              <div key={courseKey(course)} data-pdf-block="" className="mb-5">
-                <div className="flex justify-between items-baseline gap-4 border-b-2 border-black pb-1 mb-1 text-[11px] font-mono">
-                  <span className="font-black uppercase">{course.code} — {course.title}</span>
-                  <span className="font-bold whitespace-nowrap">
-                    {rows.length ? `${attained}/${rows.length} ATTAINED` : '—'}
-                  </span>
-                </div>
-                {rows.length === 0 ? (
-                  <p className="text-[10px] font-mono text-slate-500 py-1">
-                    {exportingReport === 'clo' ? 'No CLOs recorded for this course.' : 'No CLOs of this course are mapped to a Graduate Attribute.'}
-                  </p>
-                ) : (
-                  <table className="w-full border-collapse text-[10px] font-mono leading-normal">
-                    <thead>
-                      <tr className="text-left border-b border-black/40">
-                        {exportingReport === 'clo' ? (
-                          <>
-                            <th className="py-1.5 pr-3 font-bold uppercase w-[60px]">CLO</th>
-                            <th className="py-1.5 pr-3 font-bold uppercase">Learning Outcome</th>
-                            <th className="py-1.5 pr-3 font-bold uppercase w-[150px]">Mapped GA</th>
-                            <th className="py-1.5 pr-3 font-bold uppercase w-[80px] text-right">Attainment</th>
-                            <th className="py-1.5 font-bold uppercase w-[95px] text-right">Status</th>
-                          </>
-                        ) : (
-                          <>
-                            <th className="py-1.5 pr-3 font-bold uppercase w-[90px]">GA Code</th>
-                            <th className="py-1.5 pr-3 font-bold uppercase">Graduate Attribute</th>
-                            <th className="py-1.5 pr-3 font-bold uppercase w-[50px] text-center">CLOs</th>
-                            <th className="py-1.5 pr-3 font-bold uppercase w-[80px] text-right">Attainment</th>
-                            <th className="py-1.5 font-bold uppercase w-[95px] text-right">Status</th>
-                          </>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((r: any, i: number) => (
-                        <tr key={i} className="border-b border-black/10 align-top">
-                          {exportingReport === 'clo' ? (
-                            <>
-                              <td className="py-1.5 pr-3 font-bold">{r.code}</td>
-                              <td className="py-1.5 pr-3 break-words">{r.description}</td>
-                              <td className="py-1.5 pr-3 break-words">{r.gaId ? `${r.gaId}${r.gaName ? ' — ' + r.gaName : ''}` : '—'}</td>
-                              <td className="py-1.5 pr-3 text-right">{r.percentage}%</td>
-                              <td className="py-1.5 text-right font-bold">{r.attained ? 'ATTAINED' : 'NOT ATTAINED'}</td>
-                            </>
-                          ) : (
-                            <>
-                              <td className="py-1.5 pr-3 font-bold">{r.id}</td>
-                              <td className="py-1.5 pr-3 break-words">{r.name}</td>
-                              <td className="py-1.5 pr-3 text-center">{r.cloCount}</td>
-                              <td className="py-1.5 pr-3 text-right">{Number(r.score).toFixed(1)}%</td>
-                              <td className="py-1.5 text-right font-bold">{r.attained ? 'ATTAINED' : 'NOT ATTAINED'}</td>
-                            </>
-                          )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            ))}
-
-            <div className="mt-6 pt-4 border-t-2 border-black flex justify-between items-start text-[10px] font-mono">
-              <div className="font-bold">ATTAINED = 50% OR ABOVE</div>
-              <div className="text-right text-[8px] text-slate-500">
-                * IQRA UNIVERSITY UNOFFICIAL PORTAL ATTAINMENT REPORT *
-                <br />
-                DATE PRINTED: {new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}
-              </div>
-            </div>
+            {renderAttainmentReport(exportingReport)}
           </div>
         </div>
       )}
