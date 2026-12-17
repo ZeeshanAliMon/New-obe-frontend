@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import WeightageAndStudents from './instructor/WeightageAndStudents';
 import { PastCoursesDialog, SubmitFinalMarksDialog } from './instructor/SubmitFinalMarks';
+import InstructorCqiReport from './instructor/InstructorCqiReport';
 import Toast from './Toast';
 import * as XLSX from 'xlsx';
 import { 
@@ -2102,6 +2103,7 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
   const isFirstLoadRef = useRef<boolean>(true);
   const [submitCourseId, setSubmitCourseId] = useState<string | null>(null);
   const [showPastCourses, setShowPastCourses] = useState(false);
+  const [showCqiReport, setShowCqiReport] = useState(false);
   const [marksDirty, setMarksDirty] = useState(false);
   const [pastCourseId, setPastCourseId] = useState<string | null>(null);
 
@@ -5062,6 +5064,18 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
                     <FileSpreadsheet className="w-3.5 h-3.5 text-slate-700 shrink-0" />
                     <span className="text-slate-900 font-bold">GA Based Result (PDF)</span>
                   </button>
+                  {!pastEntry && (
+                  <button
+                    onClick={() => {
+                      setShowCqiReport(true);
+                      setOpenMenu(null);
+                    }}
+                    className="w-full text-left px-3.5 py-1.5 text-xs text-slate-900 hover:bg-slate-50 hover:text-black flex items-center gap-2 rounded font-bold"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-slate-700 shrink-0" />
+                    <span className="text-slate-900 font-bold">CLO CQI Report (PDF)</span>
+                  </button>
+                  )}
 
                 </div>
               )}
@@ -8996,6 +9010,7 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
             onSubmitted={handleSubmitted}
           />
         )}
+        {showCqiReport && <InstructorCqiReport onClose={() => setShowCqiReport(false)} initialCourseCode={selectedCourse?.code} />}
         {showPastCourses && <PastCoursesDialog onClose={() => setShowPastCourses(false)} onOpenCourse={handleOpenPastCourse} />}
         {notification && (
           <Toast

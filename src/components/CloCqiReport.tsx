@@ -13,7 +13,7 @@ import { Program } from '../types';
  */
 
 interface CqiClo { code: string; description: string; passed: number; failed: number; assessed: boolean }
-interface CqiCourse {
+export interface CqiCourse {
   id: number;
   courseCode: string;
   courseTitle: string;
@@ -33,7 +33,7 @@ const UNIVERSITY_NAME = 'Iqra University';
 // Categorical series colours, one per CLO (CLO-1 … CLO-10).
 const CLO_COLORS = ['#4a8ff0', '#f9b240', '#e0440e', '#086594', '#bdbdbd', '#1e3866', '#fde08a', '#1a9fdb', '#cc6d4e', '#0a5fd8'];
 
-const formatTerm = (t: string) => String(t || '').replace(/[-_]/g, ' ').trim();
+export const formatTerm = (t: string) => String(t || '').replace(/[-_]/g, ' ').trim();
 
 function countTicks(max: number): number[] {
   const top = Math.max(1, max);
@@ -112,7 +112,7 @@ function CloPassFailChart({ course }: { course: CqiCourse }) {
   );
 }
 
-function CqiPage({ course, pageRef }: { course: CqiCourse; pageRef: (el: HTMLDivElement | null) => void }) {
+export function CqiPage({ course, pageRef }: { course: CqiCourse; pageRef: (el: HTMLDivElement | null) => void }) {
   const info = (label: string, value: string) => (
     <div className="flex gap-1.5 items-baseline min-w-0">
       <span className="underline text-slate-800 shrink-0">{label}</span>

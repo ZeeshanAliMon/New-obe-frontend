@@ -1354,6 +1354,15 @@ export const apiService = {
     return res.json();
   },
 
+  async getInstructorCqi(): Promise<{ attainmentThreshold: number; courses: any[] }> {
+    const res = await fetchWithTimeout(`${BASE_URL}/instructor/clo-cqi/`, { headers: getHeaders() }, 30000);
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || errData.error || 'Could not load the CQI report');
+    }
+    return res.json();
+  },
+
   async getCourseResults(courseId: string): Promise<any> {
     const res = await fetchWithTimeout(`${BASE_URL}/admin/course-results/?courseId=${encodeURIComponent(courseId)}`, {
       headers: getHeaders(),
