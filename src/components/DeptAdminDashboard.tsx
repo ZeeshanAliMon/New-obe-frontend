@@ -1830,31 +1830,6 @@ export default function DeptAdminDashboard({ onLogout, adminName = "Department A
     );
   };
 
-  // Students (in this department) that have off-plan courses, for the bulk button.
-  const offPlanStudents = useMemo(() => {
-    const regIndex = new Map<string, Student>();
-    students.forEach(st => regIndex.set(normalizeRegNo(st.regNo), st));
-    const planCache = new Map<string, Set<string> | null>();
-    const planFor = (st: Student) => {
-      const key = `${String(st.programId || '').toLowerCase()}|${String(st.semester || '1st').toLowerCase()}`;
-      if (!planCache.has(key)) {
-        const plan = semesterPlans.find(p =>
-          areProgramsCompatible(p.programId, String(st.programId || '').trim().toLowerCase()) &&
-          String(p.semester || '').trim().toLowerCase() === String(st.semester || '1st').trim().toLowerCase()
-        );
-        planCache.set(key, plan ? new Set(plan.courseCodes.map(c => normalizeCourseCode(c))) : null);
-      }
-      return planCache.get(key)!;
-    };
-    const found = new Set<Student>();
-    studentBindings.forEach(b => {
-      const st = regIndex.get(normalizeRegNo(b.studentRegNo));
-      if (!st || st.departmentId !== activeDeptId) return;
-      const allowed = planFor(st);
-      if (allowed && !allowed.has(normalizeCourseCode(b.courseCode))) found.add(st);
-    });
-    return Array.from(found);
-  }, [students, studentBindings, semesterPlans, activeDeptId]);
 
   // Remove every off-plan binding for the given students, then push the
   // corrected rosters to the server (the enroll call replaces the roster).
@@ -3188,16 +3163,6 @@ export default function DeptAdminDashboard({ onLogout, adminName = "Department A
                   <p className="text-xs text-slate-500">Auto-enroll registered students into their program's semester plan, or adjust individual students below.</p>
                 </div>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
-                  {offPlanStudents.length > 0 && (
-                    <button
-                      onClick={() => confirmResetToPlan(offPlanStudents)}
-                      className="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold py-2.5 px-4 rounded-xl text-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
-                      title="Remove courses outside each student's own semester plan"
-                    >
-                      <AlertCircle className="h-4 w-4" />
-                      <span>Fix {offPlanStudents.length} over-enrolled</span>
-                    </button>
-                  )}
                   <button
                     onClick={handleAutoEnrollStudents}
                     className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-xl text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
