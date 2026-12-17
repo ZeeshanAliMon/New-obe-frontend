@@ -40,6 +40,7 @@ import * as XLSX from 'xlsx';
 import FacultyDirectoryTab from './admin/FacultyDirectoryTab';
 import PastCourseEntryTab from './admin/PastCourseEntryTab';
 import CourseResultsModal from './admin/CourseResultsModal';
+import ClosedCoursesTab from './admin/ClosedCoursesTab';
 import { matchTeacher, getTeacherId } from '../utils/teacherUtils';
 import { AnimatePresence } from 'motion/react';
 import Toast from './Toast';
@@ -222,8 +223,8 @@ export default function DeptAdminDashboard({ onLogout, adminName = "Department A
     return departments.find(d => d.id === activeDeptId);
   }, [departments, activeDeptId]);
 
-  const [activeTab, setActiveTab] = useState<'semester-plans' | 'courses' | 'teachers' | 'teacher-assignments' | 'student-enrollment' | 'past-courses'>('semester-plans');
-  const [pastEntry, setPastEntry] = useState<{ id: string; teacherName: string } | null>(null);
+  const [activeTab, setActiveTab] = useState<'semester-plans' | 'courses' | 'teachers' | 'teacher-assignments' | 'student-enrollment' | 'past-courses' | 'closed-courses'>('semester-plans');
+  const [pastEntry, setPastEntry] = useState<{ id: string; teacherName: string; viewOnly?: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -2276,12 +2277,13 @@ export default function DeptAdminDashboard({ onLogout, adminName = "Department A
   if (pastEntry) {
     const exit = (message?: string) => {
       apiService.setPastEntryCourse(null);
+      apiService.setClosedCourseView(null);
       setPastEntry(null);
       if (message) triggerNotification(message);
     };
     return (
       <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-sm font-semibold text-indigo-950">Opening course…</div>}>
-        <InstructorDashboard onLogout={onLogout} instructorName={pastEntry.teacherName} pastEntry={{ onExit: exit }} />
+        <InstructorDashboard onLogout={onLogout} instructorName={pastEntry.teacherName} pastEntry={{ onExit: exit, viewOnly: pastEntry.viewOnly }} />
       </Suspense>
     );
   }
@@ -2407,6 +2409,18 @@ export default function DeptAdminDashboard({ onLogout, adminName = "Department A
             <History className="w-4 h-4" />
             <span>Past Course Entry</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab('closed-courses')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeTab === 'closed-courses'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <Lock className="w-4 h-4" />
+            <span>Closed Courses</span>
+          </button>
         </div>
       </div>
 
@@ -2434,6 +2448,15 @@ export default function DeptAdminDashboard({ onLogout, adminName = "Department A
         {/* ACTIVE MODULE CONTAINER */}
         <section className="w-full">
           
+
+          {activeTab === 'closed-courses' && (
+            <ClosedCoursesTab
+              onOpenCourse={course => {
+                apiService.setClosedCourseView(course.id);
+                setPastEntry({ id: course.id, teacherName: course.instructor, viewOnly: true });
+              }}
+            />
+          )}
 
           {activeTab === 'past-courses' && (
             <PastCourseEntryTab

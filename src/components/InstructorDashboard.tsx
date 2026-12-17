@@ -77,7 +77,7 @@ interface InstructorDashboardProps {
   onLogout: () => void;
   instructorName?: string;
   /** The department entering a past course here instead of a teacher (see PastCourseEntryTab). */
-  pastEntry?: { onExit: (message?: string) => void };
+  pastEntry?: { onExit: (message?: string) => void; viewOnly?: boolean };
 }
 
 // Prefix generator for dynamic column naming based on category
@@ -4835,7 +4835,7 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
           <h1 className="text-base font-bold font-display tracking-tight flex items-center gap-2">
             <span>Iqra University OBE</span>
             <span className="bg-indigo-500/20 text-indigo-300 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full border border-indigo-500/30">
-              {pastEntry ? 'PAST COURSE ENTRY' : 'INSTRUCTOR CONTROL'}
+              {pastEntry?.viewOnly ? 'CLOSED COURSE · VIEW ONLY' : pastEntry ? 'PAST COURSE ENTRY' : 'INSTRUCTOR CONTROL'}
             </span>
           </h1>
         </div>
@@ -4846,7 +4846,7 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
               onClick={handleExitPastEntry}
               className="px-3.5 py-1.5 bg-transparent hover:bg-white/10 text-white hover:text-white rounded-lg transition-all border border-white/20 hover:border-white/40 flex items-center gap-1.5 cursor-pointer text-xs font-semibold"
             >
-              <span>Save and Go Back</span>
+              <span>{pastEntry.viewOnly ? 'Go Back' : 'Save and Go Back'}</span>
             </button>
           ) : (
           <button
@@ -5247,7 +5247,9 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
               <div className="min-w-0">
                 <h3 className="font-bold text-sm text-slate-900">Past course: {selectedCourse.code}{selectedCourse.academicYear ? `, ${selectedCourse.academicYear.replace(/-/g, ' ')}` : ''}</h3>
                 <p className="text-xs text-slate-600 mt-1">
-                  {pastEntry
+                  {pastEntry?.viewOnly
+                    ? 'The department has finalized this course. Every page and report is here to see, but nothing can be changed.'
+                    : pastEntry
                     ? 'This course is finalized. To correct a mistake, go back and reopen it.'
                     : selectedCourse.status === 'closed'
                     ? 'The department has finalized this course. You can see everything here, but nothing can be changed.'
@@ -5259,7 +5261,7 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
               onClick={pastEntry ? handleExitPastEntry : handleLeavePastCourse}
               className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
             >
-              {pastEntry ? 'Back to Past Course Entry' : 'Back to current courses'}
+              {pastEntry?.viewOnly ? 'Back to Closed Courses' : pastEntry ? 'Back to Past Course Entry' : 'Back to current courses'}
             </button>
           </div>
         )}

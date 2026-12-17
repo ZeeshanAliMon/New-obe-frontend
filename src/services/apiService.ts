@@ -352,6 +352,9 @@ const recordCourseVersions = (list: any[]) => {
 // that screen's calls go to the department's past course endpoints.
 let pastEntryCourseId: string | null = null;
 const courseApiRoot = () => pastEntryCourseId ? `${BASE_URL}/admin/past-courses` : `${BASE_URL}/instructor/courses`;
+// A finalized course the department is viewing on the teacher's screen. While
+// set, that screen loads only this course and never writes.
+let closedViewCourseId: string | null = null;
 
 const mapInstructorCourseToBackend = (c: InstructorCourse): any => {
   // Map obeQuestions to both camelCase and snake_case
@@ -499,6 +502,21 @@ const mapCourseToBackend = (c: Course): any => {
 };
 
 // A submitted or finalized course: the teacher can see it but not change it.
+export interface ClosedCourse {
+  id: string;
+  code: string;
+  title: string;
+  programCode: string;
+  academicYear: string;
+  instructor: string;
+  isHistorical: boolean;
+  submittedAt: string | null;
+  closedAt: string | null;
+  students: number;
+  average: number | null;
+  failed: number;
+}
+
 export const isCourseLocked = (c?: { status?: string; submittedAt?: string | null } | null): boolean =>
   !!c && (c.status === 'closed' || !!c.submittedAt);
 
@@ -791,6 +809,7 @@ export const apiService = {
    * from the list), this never removes anyone.
    */
   async addStudentsToInstructorCourse(courseId: string, students: { regNo: string; name: string }[]): Promise<void> {
+    if (closedViewCourseId) throw new Error('This course is finalized and cannot be changed.');
     const res = await fetchWithTimeout(
       `${courseApiRoot()}/${encodeURIComponent(courseId)}/students/`,
       { method: 'POST', headers: getHeaders(), body: JSON.stringify({ students }) },
@@ -832,9 +851,11 @@ export const apiService = {
   },
 
   async getInstructorCourses(): Promise<InstructorCourse[]> {
-    const url = pastEntryCourseId
-      ? `${courseApiRoot()}/${encodeURIComponent(pastEntryCourseId)}/`
-      : `${courseApiRoot()}/`;
+    const url = closedViewCourseId
+      ? `${BASE_URL}/admin/closed-courses/${encodeURIComponent(closedViewCourseId)}/`
+      : pastEntryCourseId
+        ? `${courseApiRoot()}/${encodeURIComponent(pastEntryCourseId)}/`
+        : `${courseApiRoot()}/`;
     const response = await fetchWithTimeout(url, {
       headers: getHeaders(),
     }, 20000);
@@ -844,7 +865,7 @@ export const apiService = {
       throw new Error(errMsg);
     }
     const body = await response.json();
-    const data = pastEntryCourseId ? [body] : body;
+    const data = (pastEntryCourseId || closedViewCourseId) ? [body] : body;
     if (Array.isArray(data)) {
       recordCourseVersions(data);
       // Normalize enrolled students and obe_marks from backend to standard frontend structure
@@ -890,6 +911,7 @@ export const apiService = {
   },
 
   async saveInstructorCourses(courses: InstructorCourse[]): Promise<InstructorCourse[]> {
+    if (closedViewCourseId) return [];   // a finalized course is view-only
     // Save to local storage only if offline/sandbox mode is active
     if (!isBackendUser()) {
       localStorage.setItem('IQRA_OBE_INSTRUCTOR_COURSES', JSON.stringify(courses));
@@ -1394,6 +1416,19 @@ export const apiService = {
     pastEntryCourseId = courseId;
   },
 
+  setClosedCourseView(courseId: string | null): void {
+    closedViewCourseId = courseId;
+  },
+
+  async getClosedCourses(): Promise<ClosedCourse[]> {
+    const res = await fetchWithTimeout(`${BASE_URL}/admin/closed-courses/`, { headers: getHeaders() }, 20000);
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || errData.error || 'Could not load closed courses');
+    }
+    return res.json();
+  },
+
   async getPastEntryCourses(): Promise<PastEntryCourse[]> {
     const res = await fetchWithTimeout(`${BASE_URL}/admin/past-courses/`, { headers: getHeaders() }, 20000);
     if (!res.ok) {
@@ -1624,6 +1659,7 @@ export const apiService = {
   },
 
   async createCourseCLO(courseId: string, data: { code: string; description: string; mappedGA: string | null; order: number }) {
+    if (closedViewCourseId) throw new Error('This course is finalized and cannot be changed.');
     const res = await fetchWithTimeout(`${BASE_URL}/instructor/courses/${courseId}/clos/`, {
       method: 'POST',
       headers: {
@@ -1641,6 +1677,7 @@ export const apiService = {
   },
 
   async updateCourseCLO(courseId: string, id: string | number, data: { description?: string; mappedGA?: string | null; order?: number }) {
+    if (closedViewCourseId) throw new Error('This course is finalized and cannot be changed.');
     const res = await fetchWithTimeout(`${BASE_URL}/instructor/courses/${courseId}/clos/${id}/`, {
       method: 'PATCH',
       headers: {
@@ -1658,6 +1695,7 @@ export const apiService = {
   },
 
   async deleteCourseCLO(courseId: string, id: string | number) {
+    if (closedViewCourseId) throw new Error('This course is finalized and cannot be changed.');
     const res = await fetchWithTimeout(`${BASE_URL}/instructor/courses/${courseId}/clos/${id}/`, {
       method: 'DELETE',
       headers: getHeaders()
