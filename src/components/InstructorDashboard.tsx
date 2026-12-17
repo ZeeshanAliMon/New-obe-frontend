@@ -536,24 +536,17 @@ const normalizeCourse = (course: InstructorCourse): InstructorCourse => {
       });
 
       const isPresentation = key.toLowerCase().includes('presentation');
-      let formattedQuestions = questions.map((q: any) => {
-        if (isPresentation && (q.name.toLowerCase().startsWith('question') || q.name.toLowerCase().startsWith('q'))) {
-          const match = q.name.match(/\d+$/);
-          const numStr = match ? match[0] : '';
-          return {
-            ...q,
-            name: numStr ? `Module ${numStr}` : 'Module'
-          };
-        }
-        return q;
-      });
+      // A question is named by its place in the unit only (Q1, Q2, ...), never by its text.
+      let formattedQuestions = questions.map((q: any, i: number) => ({
+        ...q,
+        name: isPresentation ? `Module ${i + 1}` : `Q${i + 1}`
+      }));
 
       if (formattedQuestions.length === 0) {
-        const labelPrefix = isPresentation ? 'Module' : 'Question';
         formattedQuestions = [
           {
             id: `q-default-${key}-${unitNo}-${Date.now()}`,
-            name: `${labelPrefix} 1`,
+            name: isPresentation ? 'Module 1' : 'Q1',
             maxMarks: totalMarks || 10,
             mappedCLOs: mappedCLOs.length > 0 ? [mappedCLOs[0]] : ['CLO-1']
           }
@@ -3277,13 +3270,12 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
 
     const normalizedUnits = actualUnits.map(u => {
       const isPresentation = categoryName.toLowerCase().includes('presentation');
-      const labelPrefix = isPresentation ? 'Module' : 'Question';
       let qs = u.questions || [];
       if (qs.length === 0) {
         qs = [
           {
             id: `q-default-${u.unitNo}-${Date.now()}`,
-            name: `${labelPrefix} 1`,
+            name: isPresentation ? 'Module 1' : 'Q1',
             maxMarks: u.totalMarks || 10,
             mappedCLOs: u.mappedCLOs && u.mappedCLOs.length > 0 ? [u.mappedCLOs[0]] : ['CLO-1']
           }
@@ -3829,14 +3821,7 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
           const currentQuestions = unitItem.questions || [];
           const nextNo = currentQuestions.length + 1;
           const isPresentation = categoryName.toLowerCase().includes('presentation');
-          let qName = questionName.trim();
-          if (!qName) {
-            qName = isPresentation ? `Module ${nextNo}` : `Question ${nextNo}`;
-          } else if (isPresentation && (qName.toLowerCase().startsWith('question') || qName.toLowerCase().startsWith('q'))) {
-            const match = qName.match(/\d+$/);
-            const numStr = match ? match[0] : '';
-            qName = numStr ? `Module ${numStr}` : 'Module';
-          }
+          const qName = isPresentation ? `Module ${nextNo}` : `Q${nextNo}`;
           const newQ: UnitQuestion = {
             id: Date.now().toString() + '_' + nextNo,
             name: qName,
@@ -4014,8 +3999,7 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
   // Sub-question management for Units
   const handleAddSubQuestion = () => {
     const isPresentation = unitEditingCategory?.toLowerCase().includes('presentation');
-    const labelPrefix = isPresentation ? 'Module' : 'Question';
-    
+
     setTempUnits(prev => {
       const copy = [...prev];
       const unit = copy[selectedUnitIndex];
@@ -4024,7 +4008,7 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
         const nextNo = qList.length + 1;
         const newQuestion: UnitQuestion = {
           id: Date.now().toString() + '_' + nextNo,
-          name: `${labelPrefix} ${nextNo}`,
+          name: isPresentation ? `Module ${nextNo}` : `Q${nextNo}`,
           maxMarks: 5,
           mappedCLOs: []
         };
@@ -4085,7 +4069,9 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
           showNotification("At least 1 question/module is required for the assessment.");
           return prev;
         }
-        const newQuestionList = qList.filter(q => q.id !== qId);
+        const isPresentation = unitEditingCategory?.toLowerCase().includes('presentation');
+        const newQuestionList = qList.filter(q => q.id !== qId)
+          .map((q, i) => ({ ...q, name: isPresentation ? `Module ${i + 1}` : `Q${i + 1}` }));
 
         const newTotal = newQuestionList.reduce((sum, q) => sum + (q.maxMarks || 0), 0);
         const newCLOs = [...new Set(newQuestionList.flatMap(q => q.mappedCLOs || []))].sort();
@@ -4126,7 +4112,6 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
   const handleAddUnitRow = () => {
     const nextNo = tempUnits.length + 1;
     const isPresentation = unitEditingCategory?.toLowerCase().includes('presentation');
-    const labelPrefix = isPresentation ? 'Module' : 'Question';
     setTempUnits(prev => [
       ...prev,
       {
@@ -4138,7 +4123,7 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
         questions: [
           {
             id: `q-default-${nextNo}-${Date.now()}`,
-            name: `${labelPrefix} 1`,
+            name: isPresentation ? 'Module 1' : 'Q1',
             maxMarks: 10,
             mappedCLOs: ['CLO-1']
           }
@@ -8411,13 +8396,6 @@ export default function InstructorDashboard({ onLogout, instructorName = 'Prof. 
                                     }`}>
                                       {shortPrefix}{qIdx + 1}
                                     </span>
-                                    <input
-                                      type="text"
-                                      value={q.name}
-                                      onChange={(e) => handleUpdateSubQuestion(q.id, { name: e.target.value })}
-                                      className="bg-transparent hover:bg-slate-50 focus:bg-white border border-transparent hover:border-slate-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 rounded px-1.5 py-1 text-xs text-slate-900 font-bold outline-none w-24 transition-all"
-                                      placeholder="Label"
-                                    />
                                   </div>
 
                                   {/* CLO Mapping Single Selection Dropdown */}
