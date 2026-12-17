@@ -33,11 +33,13 @@ import {
   CheckCircle2,
   ArrowRight,
   Edit,
-  History
+  History,
+  Eye
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import FacultyDirectoryTab from './admin/FacultyDirectoryTab';
 import PastCourseEntryTab from './admin/PastCourseEntryTab';
+import CourseResultsModal from './admin/CourseResultsModal';
 import { matchTeacher, getTeacherId } from '../utils/teacherUtils';
 import { AnimatePresence } from 'motion/react';
 import Toast from './Toast';
@@ -228,6 +230,7 @@ export default function DeptAdminDashboard({ onLogout, adminName = "Department A
 
   // Custom confirmation dialog state
   const [sendBack, setSendBack] = useState<{ assignment: TeacherCourseAssignment; note: string } | null>(null);
+  const [viewResults, setViewResults] = useState<TeacherCourseAssignment | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<{
     isOpen: boolean;
     title: string;
@@ -1667,6 +1670,22 @@ export default function DeptAdminDashboard({ onLogout, adminName = "Department A
     triggerNotification(`Removed course assignment ${courseCode} from teacher.`);
   };
 
+  // The backend course id of an assignment. Prefer the id the backend issued;
+  // the rebuilt one differs in case/format from the stored frontend_id.
+  const assignmentCourseId = (assignment: TeacherCourseAssignment) => {
+    if (assignment.id) return String(assignment.id);
+    const teacher = teachers.find(t => matchTeacher(t, assignment.teacherId));
+    const assignmentProgClean = assignment.programId ? String(assignment.programId).trim().toLowerCase() : '';
+    const course = courses.find(c => c.code === assignment.courseCode && (!assignmentProgClean || String(c.programId).trim().toLowerCase() === assignmentProgClean)) || courses.find(c => c.code === assignment.courseCode);
+    const defaultDeptProgram = programs.find(p => p.departmentId === activeDeptId)?.id || programs[0]?.id || '';
+    const fallbackProgramId = course?.programId || programs.find(p => p.departmentId === course?.departmentId)?.id || defaultDeptProgram;
+    const finalProgramId = assignment.programId || fallbackProgramId;
+    const employeeId = teacher?.employeeId || assignment.teacherId;
+    let acadYear = (assignment.academicYear || 'Fall-2024').replace(/ /g, '-');
+    acadYear = acadYear.charAt(0).toUpperCase() + acadYear.slice(1);
+    return `course-assigned-${assignment.courseCode}-${employeeId}-${finalProgramId}-${acadYear}`;
+  };
+
   const handleFinalizeCourse = (assignment: TeacherCourseAssignment) => {
     const teacher = teachers.find(t => matchTeacher(t, assignment.teacherId));
     const assignmentProgClean = assignment.programId ? String(assignment.programId).trim().toLowerCase() : '';
@@ -1680,9 +1699,7 @@ export default function DeptAdminDashboard({ onLogout, adminName = "Department A
     if (acadYear) {
       acadYear = acadYear.charAt(0).toUpperCase() + acadYear.slice(1);
     }
-    // Prefer the id the backend issued for this assignment; the rebuilt one
-    // differs in case/format from the stored frontend_id.
-    const courseId = assignment.id ? String(assignment.id) : `course-assigned-${assignment.courseCode}-${employeeId}-${finalProgramId}-${acadYear}`;
+    const courseId = assignmentCourseId(assignment);
 
     const submitted = !!assignment.submittedAt;
     const label = `${assignment.courseCode}${course?.title ? ` (${course.title})` : ''}, ${acadYear.replace(/-/g, ' ')}`;
@@ -3018,6 +3035,14 @@ export default function DeptAdminDashboard({ onLogout, adminName = "Department A
                               )}
                             </td>
                             <td className="px-5 sm:px-6 py-3 text-right whitespace-nowrap">
+                              <button
+                                onClick={() => setViewResults(a)}
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"
+                                title="View the marks, grades and CLO attainment (read-only)"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                <span>View</span>
+                              </button>
                               {!isClosed && (
                                 <button
                                   onClick={() => handleFinalizeCourse(a)}
@@ -3469,6 +3494,15 @@ export default function DeptAdminDashboard({ onLogout, adminName = "Department A
             </form>
           </div>
         </div>
+      )}
+
+      {viewResults && (
+        <CourseResultsModal
+          courseId={assignmentCourseId(viewResults)}
+          onClose={() => setViewResults(null)}
+          onFinalize={() => { const a = viewResults; setViewResults(null); handleFinalizeCourse(a); }}
+          onSendBack={() => { const a = viewResults; setViewResults(null); setSendBack({ assignment: a, note: '' }); }}
+        />
       )}
 
       {/* CUSTOM CONFIRMATION DIALOG */}

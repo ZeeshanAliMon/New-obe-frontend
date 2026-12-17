@@ -1332,6 +1332,17 @@ export const apiService = {
     return res.json();
   },
 
+  async getCourseResults(courseId: string): Promise<any> {
+    const res = await fetchWithTimeout(`${BASE_URL}/admin/course-results/?courseId=${encodeURIComponent(courseId)}`, {
+      headers: getHeaders(),
+    }, 15000);
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || errData.error || errData.message || 'Failed to load the course results');
+    }
+    return res.json();
+  },
+
   async returnCourse(courseId: string, note: string): Promise<void> {
     const res = await fetchWithTimeout(`${BASE_URL}/admin/return-course/`, {
       method: 'POST',
