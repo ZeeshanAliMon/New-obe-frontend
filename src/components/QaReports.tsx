@@ -55,7 +55,7 @@ export function CohortLevelGaReport({ data, ctx, threshold }: { data: any; ctx: 
         ['Weights', `${directWeight}% direct, ${indirectWeight}% indirect`],
       ]}
       notes={[
-        `Direct: the average of the GA's course scores, a course's score being the percentage of its students who attain the GA. The direct KPI is met when at least ${threshold}% of the mapped courses attain it.`,
+        `Direct: the percentage of the GA's mapped courses that attain it, a course attaining it when at least ${threshold}% of its students do. The direct KPI is met at ${threshold}% or above.`,
         `Indirect: the percentage of responses scoring 3 or above on the internship and exit surveys, which count equally. The indirect KPI is met at ${threshold}% or above.`,
         `Combined: ${directWeight}% direct + ${indirectWeight}% indirect, attained at ${threshold}% or above.`,
       ]}
@@ -243,7 +243,7 @@ export function PoDirectReport({ data, ctx, threshold }: { data: any; ctx: Repor
         ['Assessment', 'Direct: course marks, through the GAs mapped to each PO'],
       ]}
       notes={[
-        `A GA's direct result is the average of its course scores, a course's score being the percentage of its students who attain the GA.`,
+        `A GA's direct result is the percentage of its mapped courses that attain it, a course attaining it when at least ${threshold}% of its students do.`,
         `A PO's direct result is the average of the direct results of the GAs mapped to it (GA to PO mapping). It is Met at ${threshold}% or above.`,
       ]}
     >

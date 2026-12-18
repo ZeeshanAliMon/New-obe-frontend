@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
-import { Download, RefreshCw } from 'lucide-react';
-import { exportElementToPdf } from '../utils/pdfExport';
+import { Fragment, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, Download, RefreshCw } from 'lucide-react';
+import { PDF_EXCLUDE_CLASS, exportElementToPdf } from '../utils/pdfExport';
 import ReportChartBlock from './ReportChartBlock';
+import GaQuestionBreakdown, { GaQuestionScore } from './GaQuestionBreakdown';
 
 /**
  * Student GA Transcript.
@@ -12,7 +13,7 @@ import ReportChartBlock from './ReportChartBlock';
  * downloads on its own as PDF / PNG.
  */
 
-interface TranscriptCourse { code: string; title: string; creditHours: number; grade: string; academicYear: string; score: number; status: string }
+interface TranscriptCourse { code: string; title: string; creditHours: number; grade: string; academicYear: string; score: number; status: string; passed: number; total: number; questions: GaQuestionScore[] }
 interface TranscriptGa { gaId: string; gaTitle: string; score: number; status: string; attainedCount: number; courseCount: number; courses: TranscriptCourse[] }
 
 const UNIVERSITY_NAME = 'Iqra University';
@@ -85,6 +86,7 @@ export function toTranscriptGas(data: any): TranscriptGa[] {
         return {
           code: c.courseCode, title: c.courseTitle, creditHours: Number(c.creditHours ?? 0), grade: c.grade || '',
           academicYear: c.academicYear || '', score: Number(r.percent ?? 0), status: r.attained ? 'Attained' : 'Not Attained',
+          passed: Number(r.passed ?? 0), total: Number(r.total ?? 0), questions: Array.isArray(r.questions) ? r.questions : [],
         };
       })
       .sort((a, b) => a.title.localeCompare(b.title) || a.code.localeCompare(b.code) || termOrder(a.academicYear) - termOrder(b.academicYear));
@@ -98,6 +100,12 @@ export function toTranscriptGas(data: any): TranscriptGa[] {
 export default function StudentGaTranscript({ data, labelOf }: { data: any; labelOf: (id: string) => string }) {
   const transcriptRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (key: string) => setOpen(prev => {
+    const next = new Set(prev);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  });
 
   const gas: TranscriptGa[] = toTranscriptGas(data);
   const threshold = Number(data.gaAttainmentThreshold ?? data.attainmentThreshold) || 50;
@@ -108,6 +116,11 @@ export default function StudentGaTranscript({ data, labelOf }: { data: any; labe
     if (!transcriptRef.current) return;
     setBusy(true);
     try {
+      // Collapse the mark breakdowns first: page breaks are measured on the live layout.
+      if (open.size) {
+        setOpen(new Set());
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      }
       await exportElementToPdf(transcriptRef.current, `${fileBase}.pdf`);
     } catch (e) {
       console.error('Report export failed:', e);
@@ -147,7 +160,10 @@ export default function StudentGaTranscript({ data, labelOf }: { data: any; labe
             <p className="text-sm font-bold">Student GA Transcript</p>
           </div>
           {studentInfo}
-          <p className="text-right text-[12px]"><b>GA KPI :</b> {threshold.toFixed(1)}</p>
+          <div className="flex justify-between items-end text-[12px]">
+            <span className={`${PDF_EXCLUDE_CLASS} text-slate-500 italic print:hidden`}>Click a course to see the marks behind its GA status.</span>
+            <p className="ml-auto"><b>GA KPI :</b> {threshold.toFixed(1)}</p>
+          </div>
 
           {gas.length === 0 ? (
             <p className="text-sm text-red-600 font-bold text-center py-6">No assessed GA results yet for this student.</p>
@@ -168,15 +184,27 @@ export default function StudentGaTranscript({ data, labelOf }: { data: any; labe
                     <td className={td}>{labelOf(g.gaId)}</td>
                     <td className={td} colSpan={4}>{g.gaTitle}</td>
                   </tr>
-                  {g.courses.map((c, i) => (
-                    <tr key={`${c.code}-${c.academicYear}-${i}`}>
-                      <td className={td}>{c.code}</td>
-                      <td className={td}>{c.title}</td>
-                      <td className={`${td} text-center`}>{Number(c.creditHours).toFixed(1)}</td>
-                      <td className={`${td} text-center`}>{c.grade || '—'}</td>
-                      <td className={`${td} text-center ${c.status === 'Attained' ? '' : 'text-red-700 font-semibold'}`}>{c.status}</td>
-                    </tr>
-                  ))}
+                  {g.courses.map((c, i) => {
+                    const key = `${g.gaId}|${c.code}|${c.academicYear}|${i}`;
+                    const isOpen = open.has(key);
+                    const Chevron = isOpen ? ChevronDown : ChevronRight;
+                    return (
+                      <Fragment key={key}>
+                      <tr onClick={() => toggle(key)} aria-expanded={isOpen} title="Show the marks behind this status"
+                          className="cursor-pointer hover:bg-indigo-50">
+                        <td className={td}><Chevron className={`${PDF_EXCLUDE_CLASS} inline w-3 h-3 mr-1 -mt-0.5 text-slate-400 print:hidden`} />{c.code}</td>
+                        <td className={td}>{c.title}</td>
+                        <td className={`${td} text-center`}>{Number(c.creditHours).toFixed(1)}</td>
+                        <td className={`${td} text-center`}>{c.grade || '—'}</td>
+                        <td className={`${td} text-center ${c.status === 'Attained' ? '' : 'text-red-700 font-semibold'}`}>{c.status}</td>
+                      </tr>
+                      {isOpen && (
+                        <GaQuestionBreakdown questions={c.questions} passed={c.passed} total={c.total}
+                          percent={c.score} threshold={threshold} colSpan={5} />
+                      )}
+                    </Fragment>
+                    );
+                  })}
                 </tbody>
               ))}
             </table>
@@ -218,7 +246,7 @@ export default function StudentGaTranscript({ data, labelOf }: { data: any; labe
 
           <div data-pdf-block className="text-[11px] pt-2 space-y-1">
             <p><b>Note:</b> This report shows the running direct assessment of GA of the student. The final result will be achieved at the completion of the programme.</p>
-            <p>A question is passed at {threshold}% of its marks. A course is Attained for a GA when the student passes at least {threshold}% of its questions for that GA; a repeated course counts at its best attempt. A GA's score is the average over its courses, and it is Attained in at least {threshold}% of them with an average of at least {threshold}%.</p>
+            <p>A question is passed at {threshold}% of its marks. A course is Attained for a GA when the student passes at least {threshold}% of its questions for that GA; a repeated course counts at its best attempt. A GA's score is the percentage of its mapped courses that attain it; it is Attained at {threshold}% or above.</p>
             <p>Printed Date: {printed}</p>
           </div>
         </div>

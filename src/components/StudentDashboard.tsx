@@ -2110,8 +2110,9 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
 
     const list = Object.entries(gaMap).map(([gaId, data]) => {
       const coursePercents = useQuestions ? Object.values(byQuestions[gaId].percents) : [];
+      // Question-based: the GA score is the percentage of its courses the student attains.
       const avg = useQuestions
-        ? coursePercents.reduce((a, b) => a + b, 0) / coursePercents.length
+        ? (coursePercents.length ? coursePercents.filter(p => p >= 50).length / coursePercents.length * 100 : 0)
         : data.scores.length > 0
           ? data.scores.reduce((a, b) => a + b, 0) / data.scores.length
           : 0;
@@ -2123,7 +2124,7 @@ export default function StudentDashboard({ onLogout, studentRegNo }: StudentDash
         name: origGA?.name || data.gaTitle,
         description: origGA?.description || `Competency and standard metrics for ${origGA?.name || data.gaTitle}`,
         score: Math.round(avg * 100) / 100,
-        attained: avg >= 50 && (!useQuestions || coursePercents.filter(p => p >= 50).length * 2 >= coursePercents.length),
+        attained: avg >= 50,
         contributingCount: data.scores.length,
         coursesList: Array.from(data.courses)
       };

@@ -88,8 +88,6 @@ export default function ProgramGaReport({ data, labelOf }: { data: any; labelOf:
                 <tr className="bg-slate-300">
                   <th className={`${th} w-24`}>Course Code</th>
                   <th className={th}>Course Title</th>
-                  <th className={`${th} w-20 text-center`}>Students</th>
-                  <th className={`${th} w-24 text-center`}>Students Attained %</th>
                   <th className={`${th} w-28 text-center`}>GA Status</th>
                 </tr>
               </thead>
@@ -97,17 +95,15 @@ export default function ProgramGaReport({ data, labelOf }: { data: any; labelOf:
                 <tbody key={ga.id}>
                   <tr className="border-t border-slate-800 font-bold">
                     <td className={td}>{labelOf(ga.id)}</td>
-                    <td className={td} colSpan={4}>{ga.title}</td>
+                    <td className={td} colSpan={2}>{ga.title}</td>
                   </tr>
                   {ga.contributingCourses.length === 0 ? (
-                    <tr><td className={`${td} text-slate-500 italic`} colSpan={5}>No courses with results mapped to this GA yet.</td></tr>
+                    <tr><td className={`${td} text-slate-500 italic`} colSpan={3}>No courses with results mapped to this GA yet.</td></tr>
                   ) : (
                     [...ga.contributingCourses].sort((a, b) => a.title.localeCompare(b.title)).map(c => (
                       <tr key={c.code}>
                         <td className={td}>{c.code}</td>
                         <td className={td}>{c.title}</td>
-                        <td className={`${td} text-center`}>{c.studentCount ?? '—'}</td>
-                        <td className={`${td} text-center`}>{Number(c.score ?? 0).toFixed(1)}</td>
                         <td className={`${td} text-center ${attained(c.score ?? 0) ? '' : 'text-red-700 font-semibold'}`}>{attained(c.score ?? 0) ? 'Attained' : 'Not Attained'}</td>
                       </tr>
                     ))
@@ -155,7 +151,7 @@ export default function ProgramGaReport({ data, labelOf }: { data: any; labelOf:
           )}
 
           <div data-pdf-block className="text-[11px] pt-2 space-y-1">
-            <p><b>Note:</b> A student attains a GA in a course by passing at least {threshold}% of its questions, each passed at {threshold}% of its marks; a repeated course counts at its best attempt. A course's score is the percentage of its students who attain the GA, and the course attains it at {threshold}% or above. A GA's score is the average of its course scores, and it is Attained when at least {threshold}% of its mapped courses attain it.</p>
+            <p><b>Note:</b> A student attains a GA in a course by passing at least {threshold}% of its questions, each passed at {threshold}% of its marks; a repeated course counts at its best attempt. A course's score is the percentage of its students who attain the GA, and the course attains it at {threshold}% or above. A GA's score is the percentage of its mapped courses that attain it; it is Attained at {threshold}% or above.</p>
             <p>Printed Date: {printed}</p>
           </div>
         </div>

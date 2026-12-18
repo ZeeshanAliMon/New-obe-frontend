@@ -97,7 +97,7 @@ export default function GaBatchReport({ data, labelOf }: { data: any; labelOf: (
     || data.departmentName || '—';
 
   const passes = (v: number | null | undefined) => v != null && v >= threshold;
-  // The framework's rule, decided by the backend: attained in half the courses, average of 50%.
+  // The framework's rule, decided by the backend: attained in at least half the courses.
   const attains = (s: BatchStudent, id: string) => (s.gaAttained ? s.gaAttained[id] === true : passes(s.gaScores?.[id]));
   const passed = gas.map(ga => students.filter(s => attains(s, ga.id)).length);
   const failed = gas.map((_, i) => students.length - passed[i]);
@@ -191,7 +191,7 @@ export default function GaBatchReport({ data, labelOf }: { data: any; labelOf: (
               </tbody>
             </table>
             <p className="text-[10px] text-slate-600 mt-2">
-              Each cell is the student's average over the courses mapped to that GA. Shaded cells are not attained: a GA must be attained in at least {threshold}% of its courses, with an average of at least {threshold}%. “—” means the student has no result yet in any course mapped to that GA.
+              Each cell is the percentage of the GA's courses the student attains. Shaded cells are not attained: a GA is Attained at {threshold}% or above. “—” means the student has no result yet in any course mapped to that GA.
             </p>
           </div>
         </div>
@@ -212,7 +212,7 @@ export default function GaBatchReport({ data, labelOf }: { data: any; labelOf: (
             {headerBlock('Direct Assessment of GA by Batch — Passed Students per GA')}
             {infoRow}
             <PassFailByGaChart gas={gas} passed={passed} failed={failed} labelOf={labelOf} />
-            <p className="text-[11px] text-slate-600 mt-2">Total students: {students.length}. A student passes a GA by attaining it in at least half of its courses, with an average of at least 50%.</p>
+            <p className="text-[11px] text-slate-600 mt-2">Total students: {students.length}. A student passes a GA by attaining it in at least {threshold}% of its courses. A GA's score here is the percentage of assessed students who attain it.</p>
           </div>
         </div>
       </div>

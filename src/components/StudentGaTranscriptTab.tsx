@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { BookOpen, Download, RefreshCw } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, Download, RefreshCw } from 'lucide-react';
 import { apiService } from '../services/apiService';
 import { GA_TRANSCRIPT_NOTE, GaTranscriptDoc, downloadGaTranscriptPdf } from '../utils/gaTranscriptPdf';
 import { toTranscriptGas } from './StudentGaTranscript';
+import GaQuestionBreakdown from './GaQuestionBreakdown';
 
 const gaLabel = (id: string) => {
   const m = String(id).match(/\d+/);
@@ -55,6 +56,14 @@ export default function StudentGaTranscriptTab({ regNo }: { regNo: string }) {
   }, [regNo, attempt]);
 
   const doc = useMemo(() => (data ? buildDoc(data) : null), [data]);
+  // Same GA / course order as doc.gas, with the question marks behind each status.
+  const detail = useMemo(() => (data ? toTranscriptGas(data) : []), [data]);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (key: string) => setOpen(prev => {
+    const next = new Set(prev);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  });
 
   const download = () => {
     if (!doc) return;
@@ -74,7 +83,7 @@ export default function StudentGaTranscriptTab({ regNo }: { regNo: string }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold text-slate-900">GA Transcript</h3>
-          <p className="text-xs text-slate-500 mt-0.5">Your finalized courses under each Graduate Attribute, with the status for that GA.</p>
+          <p className="text-xs text-slate-500 mt-0.5">Your finalized courses under each Graduate Attribute, with the status for that GA. Click a course to see the marks behind it.</p>
         </div>
         <button
           onClick={download}
@@ -134,21 +143,33 @@ export default function StudentGaTranscriptTab({ regNo }: { regNo: string }) {
                     <th className={`${th} w-28 text-center`}>GA Status</th>
                   </tr>
                 </thead>
-                {doc.gas.map(g => (
+                {doc.gas.map((g, gi) => (
                   <tbody key={g.label}>
                     <tr className="border-t border-slate-800 font-bold">
                       <td className={td}>{g.label}</td>
                       <td className={td} colSpan={4}>{g.title}</td>
                     </tr>
-                    {g.courses.map((c, i) => (
-                      <tr key={`${c.code}-${i}`}>
-                        <td className={td}>{c.code}</td>
-                        <td className={td}>{c.title}</td>
-                        <td className={`${td} text-center`}>{Number(c.credit).toFixed(1)}</td>
-                        <td className={`${td} text-center`}>{c.grade || '-'}</td>
-                        <td className={`${td} text-center`}>{c.status}</td>
-                      </tr>
-                    ))}
+                    {g.courses.map((c, i) => {
+                      const key = `${g.label}|${c.code}|${i}`;
+                      const isOpen = open.has(key);
+                      const Chevron = isOpen ? ChevronDown : ChevronRight;
+                      const d = detail[gi]?.courses[i];
+                      return (
+                        <Fragment key={key}>
+                        <tr onClick={() => toggle(key)} aria-expanded={isOpen} className="cursor-pointer hover:bg-indigo-50">
+                          <td className={td}><Chevron className="inline w-3 h-3 mr-1 -mt-0.5 text-slate-400" />{c.code}</td>
+                          <td className={td}>{c.title}</td>
+                          <td className={`${td} text-center`}>{Number(c.credit).toFixed(1)}</td>
+                          <td className={`${td} text-center`}>{c.grade || '-'}</td>
+                          <td className={`${td} text-center`}>{c.status}</td>
+                        </tr>
+                        {isOpen && d && (
+                          <GaQuestionBreakdown questions={d.questions} passed={d.passed} total={d.total}
+                            percent={d.score} threshold={doc.kpi} colSpan={5} />
+                        )}
+                      </Fragment>
+                      );
+                    })}
                   </tbody>
                 ))}
               </table>
