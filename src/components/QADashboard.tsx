@@ -1896,11 +1896,11 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
                   {(() => {
                     const selectReport = (id: string) => { setMoreReportType(id as typeof moreReportType); setMoreReportData(null); setMoreReportError(null); };
                     const gaReports = [
-                      { id: 'cohort_ga',  label: 'Cohort Level GA Attainment',         icon: <Award /> },
+                      { id: 'ga_student', label: 'Direct Assessment of GA by Student', icon: <UserCheck /> },
+                      { id: 'ga_course',  label: 'Direct Assessment of GA by Course',  icon: <Users /> },
                       { id: 'ga_program', label: 'Direct Assessment of GA by Program', icon: <Award /> },
                       { id: 'ga_batch',   label: 'Direct Assessment of GA by Batch',   icon: <Users /> },
-                      { id: 'ga_course',  label: 'Direct Assessment of GA by Course',  icon: <Users /> },
-                      { id: 'ga_student', label: 'Direct Assessment of GA by Student', icon: <UserCheck /> },
+                      { id: 'cohort_ga',  label: 'Cohort Level GA Attainment',         icon: <Award /> },
                     ];
                     const cloReports = [
                       { id: 'clo_attainment', label: 'CLO Attainment by Course',  icon: <Target /> },

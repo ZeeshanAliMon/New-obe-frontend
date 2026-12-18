@@ -1,4 +1,4 @@
-import { toCanvas } from 'html-to-image';
+import { getFontEmbedCSS, toCanvas } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 
 /** Elements marked with this class (e.g. download buttons) are left out of every export. */
@@ -59,14 +59,6 @@ export async function exportElementToPdf(element: HTMLElement, filename: string)
       .sort((x, y) => x - y);
 
     const PIXEL_RATIO = 2;
-    const canvas = await toCanvas(element, {
-      pixelRatio: PIXEL_RATIO,
-      backgroundColor: '#ffffff',
-      width: renderWidth,
-      height: totalHeight,
-      filter: excludeFromExport,
-    });
-
     const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4', compress: true });
     const MARGIN = 12;
     const contentWmm = 210 - MARGIN * 2;
@@ -74,8 +66,12 @@ export async function exportElementToPdf(element: HTMLElement, filename: string)
     const pxPerMm = renderWidth / contentWmm;
     const pageHeightPx = Math.floor(contentHmm * pxPerMm);
 
+    // Plan the pages first, then draw each page on its own. Drawing the whole
+    // document as one image broke long reports (the CO summary has 1,000+ rows):
+    // html-to-image shrinks any canvas over 16,384px to fit, which made every
+    // page unreadable, and the giant canvas could crash the tab.
+    const slices: [number, number][] = [];
     let y = 0;
-    let first = true;
     while (y < totalHeight - 1) {
       let end = Math.min(y + pageHeightPx, totalHeight);
       if (end < totalHeight) {
@@ -84,21 +80,31 @@ export async function exportElementToPdf(element: HTMLElement, filename: string)
         const candidates = breakPoints.filter(bp => bp > y + pageHeightPx * 0.4 && bp <= end);
         if (candidates.length) end = candidates[candidates.length - 1];
       }
-      const sliceHeight = end - y;
-
-      const pageCanvas = document.createElement('canvas');
-      pageCanvas.width = canvas.width;
-      pageCanvas.height = Math.ceil(sliceHeight * PIXEL_RATIO);
-      const ctx = pageCanvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas 2D context unavailable');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
-      ctx.drawImage(canvas, 0, Math.floor(y * PIXEL_RATIO), canvas.width, pageCanvas.height, 0, 0, canvas.width, pageCanvas.height);
-
-      if (!first) pdf.addPage();
-      first = false;
-      pdf.addImage(pageCanvas.toDataURL('image/jpeg', 0.92), 'JPEG', MARGIN, MARGIN, contentWmm, sliceHeight / pxPerMm, undefined, 'FAST');
+      slices.push([y, end]);
       y = end;
+    }
+
+    // Embed the web fonts once, not once per page.
+    const fontEmbedCSS = await getFontEmbedCSS(element).catch(() => undefined);
+
+    for (let i = 0; i < slices.length; i++) {
+      const [top, end] = slices[i];
+      const sliceHeight = end - top;
+      const pageCanvas = await toCanvas(element, {
+        pixelRatio: PIXEL_RATIO,
+        backgroundColor: '#ffffff',
+        width: renderWidth,
+        height: sliceHeight,
+        filter: excludeFromExport,
+        fontEmbedCSS,
+        // Shift the page's part of the document into the captured window.
+        style: { transform: `translateY(-${top}px)`, transformOrigin: 'top left' },
+      });
+
+      if (i > 0) pdf.addPage();
+      pdf.addImage(pageCanvas.toDataURL('image/jpeg', 0.92), 'JPEG', MARGIN, MARGIN, contentWmm, sliceHeight / pxPerMm, undefined, 'FAST');
+      // Free the page's pixels before drawing the next one.
+      pageCanvas.width = pageCanvas.height = 0;
     }
 
     pdf.save(filename);

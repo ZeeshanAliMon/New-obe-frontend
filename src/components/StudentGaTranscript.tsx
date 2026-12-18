@@ -13,7 +13,7 @@ import GaQuestionBreakdown, { GaQuestionScore } from './GaQuestionBreakdown';
  * downloads on its own as PDF / PNG.
  */
 
-interface TranscriptCourse { code: string; title: string; creditHours: number; grade: string; academicYear: string; score: number; status: string; passed: number; total: number; questions: GaQuestionScore[] }
+interface TranscriptCourse { code: string; title: string; creditHours: number; grade: string; academicYear: string; score: number; status: string; passed: number; total: number; questions: GaQuestionScore[]; counted: boolean }
 interface TranscriptGa { gaId: string; gaTitle: string; score: number; status: string; attainedCount: number; courseCount: number; courses: TranscriptCourse[] }
 
 const UNIVERSITY_NAME = 'Iqra University';
@@ -87,12 +87,16 @@ export function toTranscriptGas(data: any): TranscriptGa[] {
           code: c.courseCode, title: c.courseTitle, creditHours: Number(c.creditHours ?? 0), grade: c.grade || '',
           academicYear: c.academicYear || '', score: Number(r.percent ?? 0), status: r.attained ? 'Attained' : 'Not Attained',
           passed: Number(r.passed ?? 0), total: Number(r.total ?? 0), questions: Array.isArray(r.questions) ? r.questions : [],
+          counted: c.counted !== false,
         };
       })
       .sort((a, b) => a.title.localeCompare(b.title) || a.code.localeCompare(b.code) || termOrder(a.academicYear) - termOrder(b.academicYear));
     return {
       gaId: g.id, gaTitle: g.title, score: Number(g.percent ?? 0), status: g.attained ? 'Attained' : 'Not Attained',
-      attainedCount: rows.filter(r => r.status === 'Attained').length, courseCount: rows.length, courses: rows,
+      // Counts from the backend: one per course at its best attempt, the same
+      // courses the score is worked out from. `rows` lists every attempt.
+      attainedCount: Number(g.coursesAttained ?? rows.filter(r => r.status === 'Attained').length),
+      courseCount: Number(g.courseCount ?? rows.length), courses: rows,
     };
   });
 }
@@ -173,6 +177,7 @@ export default function StudentGaTranscript({ data, labelOf }: { data: any; labe
                 <tr className="bg-slate-300">
                   <th className={`${th} w-24`}>Course Code</th>
                   <th className={th}>Course Title</th>
+                  <th className={`${th} w-24 text-center`}>Term</th>
                   <th className={`${th} w-16 text-center`}>Credit</th>
                   <th className={`${th} w-16 text-center`}>Grade</th>
                   <th className={`${th} w-28 text-center`}>GA Status</th>
@@ -182,7 +187,7 @@ export default function StudentGaTranscript({ data, labelOf }: { data: any; labe
                 <tbody key={g.gaId}>
                   <tr className="border-t border-slate-800 font-bold">
                     <td className={td}>{labelOf(g.gaId)}</td>
-                    <td className={td} colSpan={4}>{g.gaTitle}</td>
+                    <td className={td} colSpan={5}>{g.gaTitle}</td>
                   </tr>
                   {g.courses.map((c, i) => {
                     const key = `${g.gaId}|${c.code}|${c.academicYear}|${i}`;
@@ -191,16 +196,17 @@ export default function StudentGaTranscript({ data, labelOf }: { data: any; labe
                     return (
                       <Fragment key={key}>
                       <tr onClick={() => toggle(key)} aria-expanded={isOpen} title="Show the marks behind this status"
-                          className="cursor-pointer hover:bg-indigo-50">
+                          className={`cursor-pointer hover:bg-indigo-50 ${c.counted ? '' : 'text-slate-400'}`}>
                         <td className={td}><Chevron className={`${PDF_EXCLUDE_CLASS} inline w-3 h-3 mr-1 -mt-0.5 text-slate-400 print:hidden`} />{c.code}</td>
-                        <td className={td}>{c.title}</td>
+                        <td className={td}>{c.title}{!c.counted && <span className="italic"> (repeated, not counted)</span>}</td>
+                        <td className={`${td} text-center`}>{c.academicYear || '—'}</td>
                         <td className={`${td} text-center`}>{Number(c.creditHours).toFixed(1)}</td>
                         <td className={`${td} text-center`}>{c.grade || '—'}</td>
-                        <td className={`${td} text-center ${c.status === 'Attained' ? '' : 'text-red-700 font-semibold'}`}>{c.status}</td>
+                        <td className={`${td} text-center ${c.status === 'Attained' || !c.counted ? '' : 'text-red-700 font-semibold'}`}>{c.status}</td>
                       </tr>
                       {isOpen && (
                         <GaQuestionBreakdown questions={c.questions} passed={c.passed} total={c.total}
-                          percent={c.score} threshold={threshold} colSpan={5} />
+                          percent={c.score} threshold={threshold} colSpan={6} />
                       )}
                     </Fragment>
                     );

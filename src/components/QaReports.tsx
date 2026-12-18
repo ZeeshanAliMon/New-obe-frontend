@@ -479,12 +479,10 @@ export function CohortLevelPoReport({ data, ctx, threshold }: { data: any; ctx: 
                 <th className={`${th} w-40`}>Contributing GAs</th>
                 <th className={`${th} w-14 text-center`}>Direct %</th>
                 <th className={`${th} w-14 text-center`}>Direct KPI</th>
-                <th className={`${th} w-14 text-center`}>Alumni %</th>
-                <th className={`${th} w-16 text-center`}>Employer %</th>
                 <th className={`${th} w-14 text-center`}>Indirect %</th>
                 <th className={`${th} w-16 text-center`}>Indirect KPI</th>
                 <th className={`${th} w-16 text-center`}>Combined %</th>
-                <th className={`${th} w-24 text-center`}>Status</th>
+                <th className={`${th} w-24 text-center`}>Combined KPI</th>
               </tr>
             </thead>
             <tbody>
@@ -496,12 +494,10 @@ export function CohortLevelPoReport({ data, ctx, threshold }: { data: any; ctx: 
                     ? (po.contributingGAs || []).map((g: any) => `${ctx.gaLabel(g.gaId)} (${g.direct == null ? '—' : `${num(g.direct).toFixed(0)}%`})`).join(', ') : '—'}</td>
                   <td className={`${td} text-center`}>{shown(po.direct)}</td>
                   <td className={`${td} text-center ${po.direct == null ? '' : statusCls(po.directMet)}`}>{po.direct == null ? '—' : po.directMet ? 'Met' : 'Not Met'}</td>
-                  <td className={`${td} text-center`}>{shown(po.alumni)}</td>
-                  <td className={`${td} text-center`}>{shown(po.employer)}</td>
                   <td className={`${td} text-center`}>{shown(po.indirect)}</td>
                   <td className={`${td} text-center ${po.indirect == null ? '' : statusCls(po.indirectMet)}`}>{po.indirect == null ? '—' : po.indirectMet ? 'Met' : 'Not Met'}</td>
                   <td className={`${td} text-center font-bold`}>{shown(po.combined)}</td>
-                  <td className={`${td} text-center ${po.combined == null ? 'text-slate-500' : statusCls(po.attained)}`}>{po.combined == null ? (po.direct == null ? 'No direct data' : 'No survey data') : po.attained ? 'Attained' : 'Not Attained'}</td>
+                  <td className={`${td} text-center ${po.combined == null ? 'text-slate-500' : statusCls(po.attained)}`}>{po.combined == null ? (po.direct == null ? 'No direct data' : 'No survey data') : po.attained ? 'Met' : 'Not Met'}</td>
                 </tr>
               ))}
             </tbody>
