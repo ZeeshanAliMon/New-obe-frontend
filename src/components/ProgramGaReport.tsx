@@ -33,7 +33,7 @@ export default function ProgramGaReport({ data, labelOf }: { data: any; labelOf:
   const attainedCount = chartGas.filter(g => g.status === 'Attained').length;
 
   const printed = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
-  const fileBase = `Direct_Assessment_GA_${data.programCode || data.programId || 'Programme'}`.replace(/[^\w.-]+/g, '_');
+  const fileBase = `Direct_Assessment_GA_${data.programCode || data.programId || 'Programme'}${data.semester ? `_${data.semester}_Semester` : ''}`.replace(/[^\w.-]+/g, '_');
 
   const run = async () => {
     if (!reportRef.current) return;
@@ -59,6 +59,7 @@ export default function ProgramGaReport({ data, labelOf }: { data: any; labelOf:
       <div className="flex gap-3"><b className="w-28 shrink-0">Department</b><span>{data.departmentName || '—'}</span></div>
       <div className="flex gap-3"><b className="w-28 shrink-0">Students</b><span>{data.studentCount ?? '—'}</span></div>
       <div className="flex gap-3"><b className="w-28 shrink-0">GAs Attained</b><span>{attainedCount} / {attributes.length}</span></div>
+      <div className="flex gap-3"><b className="w-28 shrink-0">Semester</b><span>{data.semester ? `${data.semester} Semester` : 'All Semesters'}</span></div>
     </div>
   );
 
@@ -81,7 +82,7 @@ export default function ProgramGaReport({ data, labelOf }: { data: any; labelOf:
           <p className="text-right text-[12px]"><b>GA KPI :</b> {threshold.toFixed(1)}</p>
 
           {attributes.length === 0 ? (
-            <p className="text-sm text-red-600 font-bold text-center py-6">No graduate attributes defined for this programme.</p>
+            <p className="text-sm text-red-600 font-bold text-center py-6">{data.semester ? `No course of the ${data.semester} semester has GA results yet.` : 'No graduate attributes defined for this programme.'}</p>
           ) : (
             <table className="w-full border-collapse border border-slate-800 text-[11.5px]">
               <thead>
@@ -121,8 +122,8 @@ export default function ProgramGaReport({ data, labelOf }: { data: any; labelOf:
                   <tr className="bg-slate-300">
                     <th className={th}>GA</th>
                     <th className={th}>Title</th>
-                    <th className={`${th} text-center`}>Score %</th>
                     <th className={`${th} text-center`}>Courses Attained</th>
+                    <th className={`${th} text-center`}>Score %</th>
                     <th className={`${th} text-center`}>Status</th>
                   </tr>
                 </thead>
@@ -133,8 +134,8 @@ export default function ProgramGaReport({ data, labelOf }: { data: any; labelOf:
                       <tr key={ga.id} className="border-t border-slate-400">
                         <td className={`${td} font-semibold`}>{labelOf(ga.id)}</td>
                         <td className={td}>{ga.title}</td>
-                        <td className={`${td} text-center`}>{(ga.averageAttainment ?? 0).toFixed(1)}</td>
                         <td className={`${td} text-center`}>{ga.coursesAttained ?? 0} / {ga.contributingCourses.length}</td>
+                        <td className={`${td} text-center`}>{(ga.averageAttainment ?? 0).toFixed(1)}</td>
                         <td className={`${td} text-center font-semibold ${st === 'Attained' ? 'text-green-700' : 'text-red-700'}`}>{st}</td>
                       </tr>
                     );

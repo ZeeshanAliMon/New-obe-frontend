@@ -2,6 +2,9 @@ import ReportDocument, { reportTd as td, reportTh as th } from './ReportDocument
 import ReportChartBlock from './ReportChartBlock';
 import { ReportBarChart, ReportGroupedBarChart, RC } from './ReportBarCharts';
 
+/** Backend status 'Met' / 'Not Met' as the reports word it. */
+const metLabel = (s: string) => (s === 'Met' ? 'Attained' : s === 'Not Met' ? 'Not Attained' : s);
+
 /**
  * Printable QA reports: Cohort Level GA Attainment, GA by Course, CO Attainment Summary, Direct,
  * Indirect and Cohort Level PO Attainment, and At-Risk Students.
@@ -85,11 +88,11 @@ export function CohortLevelGaReport({ data, ctx, threshold }: { data: any; ctx: 
                   <td className={td}>{g.title}</td>
                   <td className={`${td} text-center`}>{shown(g.direct)}</td>
                   <td className={`${td} text-center`}>{g.coursesAttained} / {g.mappedCourses}</td>
-                  <td className={`${td} text-center ${statusCls(g.directKpiMet)}`}>{g.directKpiMet ? 'Met' : 'Not Met'}</td>
+                  <td className={`${td} text-center ${statusCls(g.directKpiMet)}`}>{g.directKpiMet ? 'Attained' : 'Not Attained'}</td>
                   <td className={`${td} text-center`}>{shown(g.internship)}</td>
                   <td className={`${td} text-center`}>{shown(g.exit)}</td>
                   <td className={`${td} text-center`}>{shown(g.indirect)}</td>
-                  <td className={`${td} text-center ${g.indirect == null ? '' : statusCls(g.indirectKpiMet)}`}>{g.indirect == null ? '—' : g.indirectKpiMet ? 'Met' : 'Not Met'}</td>
+                  <td className={`${td} text-center ${g.indirect == null ? '' : statusCls(g.indirectKpiMet)}`}>{g.indirect == null ? '—' : g.indirectKpiMet ? 'Attained' : 'Not Attained'}</td>
                   <td className={`${td} text-center font-bold`}>{shown(g.combined)}</td>
                   <td className={`${td} text-center ${g.combined == null ? 'text-slate-500' : statusCls(g.attained)}`}>{g.combined == null ? 'No survey data' : g.attained ? 'Attained' : 'Not Attained'}</td>
                 </tr>
@@ -116,7 +119,7 @@ export function CoSummaryReport({ data, ctx, threshold }: { data: any; ctx: Repo
   const cloPct = (c: any) => num(c.attainmentPercent ?? c.attainmentPercentage);
   const met = (c: any) => cloPct(c) >= threshold;
   const allClos = courses.flatMap(c => c.clos || []);
-  // A course is Met when every one of its CLOs is attained.
+  // A course is Attained when every one of its CLOs is attained.
   const metOf = (c: any) => { const cs = c.clos || []; return cs.length ? { met: cs.filter(met).length, total: cs.length } : null; };
   // Across several terms one bar per course is unreadable, so the chart goes by term.
   const byTerm: Record<string, { all: number; n: number }> = {};
@@ -136,9 +139,9 @@ export function CoSummaryReport({ data, ctx, threshold }: { data: any; ctx: Repo
         ['Programme', progLabel(ctx, data.programId)],
         ['Semester', data.semester && data.semester !== 'all' ? `${data.semester} Semester` : 'All Semesters'],
         ['Courses', courses.length],
-        ['CLOs Met', `${allClos.filter(met).length} / ${allClos.length}`],
+        ['CLOs Attained', `${allClos.filter(met).length} / ${allClos.length}`],
       ]}
-      notes={[`Attainment % is the percentage of students who attain the CLO, by scoring at least ${threshold}% on its questions. A CLO is Met at ${threshold}% or above. A course is Met when all its CLOs are Met.`]}
+      notes={[`Attainment % is the percentage of students who attain the CLO, by scoring at least ${threshold}% on its questions. A CLO is Attained at ${threshold}% or above. A course is Attained when all its CLOs are Attained.`]}
     >
       {courses.length === 0 ? <p className="text-sm text-red-600 font-bold text-center py-6">No course offerings found.</p> : (
         <>
@@ -166,7 +169,7 @@ export function CoSummaryReport({ data, ctx, threshold }: { data: any; ctx: Repo
                     <td className={td}>{clo.description || '—'}</td>
                     <td className={`${td} text-center`}>{clo.mappedGA ? ctx.gaLabel(clo.mappedGA) : '—'}</td>
                     <td className={`${td} text-center`}>{pct1(cloPct(clo))}</td>
-                    <td className={`${td} text-center ${statusCls(met(clo))}`}>{met(clo) ? 'Met' : 'Not Met'}</td>
+                    <td className={`${td} text-center ${statusCls(met(clo))}`}>{met(clo) ? 'Attained' : 'Not Attained'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -180,7 +183,7 @@ export function CoSummaryReport({ data, ctx, threshold }: { data: any; ctx: Repo
                 <tr className="bg-slate-300">
                   <th className={`${th} w-24`}>Course</th>
                   <th className={th}>Title</th>
-                  <th className={`${th} w-20 text-center`}>CLOs Met</th>
+                  <th className={`${th} w-20 text-center`}>CLOs Attained</th>
                   <th className={`${th} w-20 text-center`}>Status</th>
                 </tr>
               </thead>
@@ -192,7 +195,7 @@ export function CoSummaryReport({ data, ctx, threshold }: { data: any; ctx: Repo
                       <td className={`${td} font-semibold`}>{c.courseCode}</td>
                       <td className={td}>{c.courseTitle}{c.academicYear ? ` — ${termLabel(c.academicYear)}` : ''}</td>
                       <td className={`${td} text-center`}>{(c.clos || []).filter(met).length} / {(c.clos || []).length}</td>
-                      <td className={`${td} text-center ${statusCls(!!m && m.met === m.total)}`}>{!m ? '—' : m.met === m.total ? 'Met' : 'Not Met'}</td>
+                      <td className={`${td} text-center ${statusCls(!!m && m.met === m.total)}`}>{!m ? '—' : m.met === m.total ? 'Attained' : 'Not Attained'}</td>
                     </tr>
                   );
                 })}
@@ -201,7 +204,7 @@ export function CoSummaryReport({ data, ctx, threshold }: { data: any; ctx: Repo
           </div>
 
           {terms.length > 1 ? (
-            <ReportChartBlock title="Courses with All CLOs Met, by Term" subtitle={`${progLabel(ctx, data.programId)} — share of each term's courses with every CLO attained at the ${threshold}% KPI`} fileBase={fileBase}>
+            <ReportChartBlock title="Courses with All CLOs Attained, by Term" subtitle={`${progLabel(ctx, data.programId)} — share of each term's courses with every CLO attained at the ${threshold}% KPI`} fileBase={fileBase}>
               <ReportBarChart
                 threshold={threshold}
                 legend={[{ color: RC.good, label: `${threshold}% or more of courses` }, { color: RC.bad, label: `Below ${threshold}%` }]}
@@ -209,7 +212,7 @@ export function CoSummaryReport({ data, ctx, threshold }: { data: any; ctx: Repo
               />
             </ReportChartBlock>
           ) : (
-            <ReportChartBlock title="CLOs Met by Course" subtitle={`${progLabel(ctx, data.programId)} — share of each course's CLOs attained at the ${threshold}% KPI`} fileBase={fileBase}>
+            <ReportChartBlock title="CLOs Attained by Course" subtitle={`${progLabel(ctx, data.programId)} — share of each course's CLOs attained at the ${threshold}% KPI`} fileBase={fileBase}>
               <ReportBarChart
                 legend={[{ color: RC.good, label: 'All CLOs met' }, { color: RC.bad, label: 'Some CLOs not met' }]}
                 items={courses.map(c => { const m = metOf(c); return { label: c.courseCode, value: m ? m.met / m.total * 100 : null, color: m && m.met === m.total ? RC.good : RC.bad, title: `${c.courseCode} — ${c.courseTitle}` }; })}
@@ -234,17 +237,16 @@ export function PoDirectReport({ data, ctx, threshold }: { data: any; ctx: Repor
       title="Direct PO Attainment"
       subtitle={subtitleOf(ctx)}
       fileBase={fileBase}
-      kpi={`Met ≥ ${threshold}%`}
+      kpi={`Attained ≥ ${threshold}%`}
       canExport={pos.length > 0}
       info={[
         ['Programme', data.programName ? `${data.programName}${ctx.programCode ? ` (${ctx.programCode})` : ''}` : progLabel(ctx, data.programId)],
         ['Total POs', pos.length],
-        ['POs Met', `${met} / ${pos.length}`],
-        ['Assessment', 'Direct: course marks, through the GAs mapped to each PO'],
+        ['POs Attained', `${met} / ${pos.length}`],
       ]}
       notes={[
         `A GA's direct result is the percentage of its mapped courses that attain it, a course attaining it when at least ${threshold}% of its students do.`,
-        `A PO's direct result is the average of the direct results of the GAs mapped to it (GA to PO mapping). It is Met at ${threshold}% or above.`,
+        `A PO's direct result is the average of the direct results of the GAs mapped to it (GA to PO mapping). It is Attained at ${threshold}% or above.`,
       ]}
     >
       {pos.length === 0 ? <p className="text-sm text-red-600 font-bold text-center py-6">No programme outcomes defined.</p> : (
@@ -275,7 +277,7 @@ export function PoDirectReport({ data, ctx, threshold }: { data: any; ctx: Repor
                 const resultCells = (
                   <>
                     <td className={`${td} text-center font-bold align-middle`} rowSpan={span}>{pct1(po.directPercent)}</td>
-                    <td className={`${td} text-center align-middle ${statusCls(po.directStatus === 'Met')}`} rowSpan={span}>{po.directStatus}</td>
+                    <td className={`${td} text-center align-middle ${statusCls(po.directStatus === 'Met')}`} rowSpan={span}>{metLabel(po.directStatus)}</td>
                   </>
                 );
                 if (gas.length === 0) {
@@ -331,17 +333,17 @@ export function PoIndirectReport({ data, ctx, threshold }: { data: any; ctx: Rep
       title="Indirect PO Attainment"
       subtitle={subtitleOf(ctx)}
       fileBase={fileBase}
-      kpi={`Met ≥ ${threshold}%`}
+      kpi={`Attained ≥ ${threshold}%`}
       canExport={withSurvey.length > 0}
       info={[
         ['Programme', data.programName ? `${data.programName}${ctx.programCode ? ` (${ctx.programCode})` : ''}` : progLabel(ctx, data.programId)],
         ['Graduates', data.graduationYear ? `Graduated ${data.graduationYear}` : 'All graduation years'],
         ['Survey Responses', `Alumni ${counts.alumni ?? 0}, Employer ${counts.employer ?? 0}`],
-        ['POs Met', withSurvey.length ? `${met} / ${withSurvey.length} with survey data` : 'No survey data'],
+        ['POs Attained', withSurvey.length ? `${met} / ${withSurvey.length} with survey data` : 'No survey data'],
       ]}
       notes={[
         'Indirect assessment uses the alumni and employer surveys, the tools the framework lists for POs. Each question is mapped to a PO under Surveys > Forms & Mapping.',
-        `A question's score is the percentage of its responses rated 3 (Good) or above. Alumni % and Employer % average that survey's questions for the PO; Indirect % averages all of them. Met at ${threshold}% or above.`,
+        `A question's score is the percentage of its responses rated 3 (Good) or above. Alumni % and Employer % average that survey's questions for the PO; Indirect % averages all of them. Attained at ${threshold}% or above.`,
       ]}
     >
       {withSurvey.length === 0 ? <p className="text-sm text-red-600 font-bold text-center py-6">No alumni or employer survey responses{data.graduationYear ? ` from graduates of ${data.graduationYear}` : ''}. Upload them under Surveys.</p> : (
@@ -367,7 +369,7 @@ export function PoIndirectReport({ data, ctx, threshold }: { data: any; ctx: Rep
                   <td className={`${td} text-center`}>{shown(po.alumniPercent)}</td>
                   <td className={`${td} text-center`}>{shown(po.employerPercent)}</td>
                   <td className={`${td} text-center font-bold`}>{shown(po.indirectPercent)}</td>
-                  <td className={`${td} text-center ${po.indirectStatus ? statusCls(po.indirectStatus === 'Met') : 'text-slate-500'}`}>{po.indirectStatus || 'No survey data'}</td>
+                  <td className={`${td} text-center ${po.indirectStatus ? statusCls(po.indirectStatus === 'Met') : 'text-slate-500'}`}>{po.indirectStatus ? metLabel(po.indirectStatus) : 'No survey data'}</td>
                 </tr>
               ))}
             </tbody>
@@ -453,7 +455,7 @@ export function CohortLevelPoReport({ data, ctx, threshold }: { data: any; ctx: 
       ]}
       notes={[
         `Direct: the average of the graduated students' direct GA results for the GAs mapped to the PO (GAs with no assessed course are left out).`,
-        `Indirect: the alumni and employer surveys, the percentage of responses rated 3 or above. Met at ${threshold}% or above. ${usesLatest
+        `Indirect: the alumni and employer surveys, the percentage of responses rated 3 or above. Attained at ${threshold}% or above. ${usesLatest
           ? `Alumni and employers are surveyed a year or more after graduation, so graduates of ${years.join(', ')} have no surveys yet; the latest surveys, of graduates of ${surveyYears.join(', ')}, are used until theirs are uploaded.`
           : `The surveys are those of graduates of ${surveyYears.join(', ') || years.join(', ') || 'the years these batches graduated'}.`}`,
         `Combined: ${directWeight}% direct + ${indirectWeight}% indirect, attained at ${threshold}% or above. The weights are the department's, set under Cohort Level GA Attainment.`,
@@ -493,11 +495,11 @@ export function CohortLevelPoReport({ data, ctx, threshold }: { data: any; ctx: 
                   <td className={td}>{(po.contributingGAs || []).length
                     ? (po.contributingGAs || []).map((g: any) => `${ctx.gaLabel(g.gaId)} (${g.direct == null ? '—' : `${num(g.direct).toFixed(0)}%`})`).join(', ') : '—'}</td>
                   <td className={`${td} text-center`}>{shown(po.direct)}</td>
-                  <td className={`${td} text-center ${po.direct == null ? '' : statusCls(po.directMet)}`}>{po.direct == null ? '—' : po.directMet ? 'Met' : 'Not Met'}</td>
+                  <td className={`${td} text-center ${po.direct == null ? '' : statusCls(po.directMet)}`}>{po.direct == null ? '—' : po.directMet ? 'Attained' : 'Not Attained'}</td>
                   <td className={`${td} text-center`}>{shown(po.indirect)}</td>
-                  <td className={`${td} text-center ${po.indirect == null ? '' : statusCls(po.indirectMet)}`}>{po.indirect == null ? '—' : po.indirectMet ? 'Met' : 'Not Met'}</td>
+                  <td className={`${td} text-center ${po.indirect == null ? '' : statusCls(po.indirectMet)}`}>{po.indirect == null ? '—' : po.indirectMet ? 'Attained' : 'Not Attained'}</td>
                   <td className={`${td} text-center font-bold`}>{shown(po.combined)}</td>
-                  <td className={`${td} text-center ${po.combined == null ? 'text-slate-500' : statusCls(po.attained)}`}>{po.combined == null ? (po.direct == null ? 'No direct data' : 'No survey data') : po.attained ? 'Met' : 'Not Met'}</td>
+                  <td className={`${td} text-center ${po.combined == null ? 'text-slate-500' : statusCls(po.attained)}`}>{po.combined == null ? (po.direct == null ? 'No direct data' : 'No survey data') : po.attained ? 'Attained' : 'Not Attained'}</td>
                 </tr>
               ))}
             </tbody>
@@ -583,9 +585,10 @@ export function AtRiskReport({ data, ctx, threshold }: { data: any; ctx: ReportC
 export function GaCourseReport({ data, ctx, offeringIdx, onOfferingChange }: {
   data: any; ctx: ReportContext; offeringIdx: number; onOfferingChange: (idx: number) => void;
 }) {
-  const offerings: any[] = data.offerings || [];
+  // Only finalized (closed) offerings are reported; running ones are left out.
+  const offerings: any[] = (data.offerings || []).filter((o: any) => o.status === 'closed');
   if (offerings.length === 0) {
-    return <p className="text-xs text-slate-500">No students are enrolled in {data.courseCode} yet.</p>;
+    return <p className="text-xs text-slate-500">{data.courseCode} has no closed offering yet.</p>;
   }
 
   const activeIdx = Math.min(offeringIdx, offerings.length - 1);
@@ -596,7 +599,6 @@ export function GaCourseReport({ data, ctx, offeringIdx, onOfferingChange }: {
   const threshold = num(data.gaAttainmentThreshold ?? 50);
   const questionThreshold = num(data.questionPassThreshold ?? 50);
   const classAttains = (g: any) => num(g.percentStudentsAttained) >= threshold;
-  const attainedCount = assessed.filter(classAttains).length;
   const term = termLabel(offering.academicYear) || '—';
   const fileBase = `GA_by_Course_${data.courseCode || ''}_${offering.academicYear || ''}`;
 
@@ -620,7 +622,7 @@ export function GaCourseReport({ data, ctx, offeringIdx, onOfferingChange }: {
               onClick={() => onOfferingChange(i)}
               className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${i === activeIdx ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300'}`}
             >
-              {termLabel(o.academicYear) || 'No term'} · {o.instructor}{o.status === 'closed' ? ' (closed)' : ''}
+              {termLabel(o.academicYear) || 'No term'} · {o.instructor}
             </button>
           ))}
         </div>
@@ -635,12 +637,9 @@ export function GaCourseReport({ data, ctx, offeringIdx, onOfferingChange }: {
         info={[
           ['Programme', progLabel(ctx, data.programId)],
           ['Course', `${data.courseCode} — ${data.courseTitle}`],
-          ['Term', term],
+          ['Semester', term],
           ['Instructor', offering.instructor],
           ['Students', offering.studentCount],
-          ['Graded Questions', offering.questionCount],
-          ['GAs Attained', `${attainedCount} / ${assessed.length}`],
-          ['Course Status', offering.status === 'closed' ? 'Closed' : 'Active'],
         ]}
         notes={notes}
       >

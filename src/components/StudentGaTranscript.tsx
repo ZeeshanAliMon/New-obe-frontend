@@ -80,7 +80,9 @@ export function toTranscriptGas(data: any): TranscriptGa[] {
   const courses: any[] = Array.isArray(data?.courses) ? data.courses : [];
   return (Array.isArray(data?.gas) ? data.gas : []).map((g: any) => {
     const rows: TranscriptCourse[] = courses
-      .filter(c => c.gas && c.gas[g.id])
+      // A failed attempt (grade F) of a course the student later repeated is
+      // not listed; a failed course that was never repeated still shows.
+      .filter(c => c.gas && c.gas[g.id] && !(c.counted === false && String(c.grade || '').toUpperCase() === 'F'))
       .map(c => {
         const r = c.gas[g.id];
         return {
@@ -162,6 +164,9 @@ export default function StudentGaTranscript({ data, labelOf }: { data: any; labe
             <h2 className="text-xl font-bold">{UNIVERSITY_NAME}</h2>
             <p className="text-base font-bold">{data.departmentName}{data.programCode ? ` (${data.programCode})` : ''}</p>
             <p className="text-sm font-bold">Student GA Transcript</p>
+            <p className={`text-sm font-bold ${data.graduated ? 'text-green-700' : 'text-red-700'}`}>
+              {data.graduated ? 'Complete Transcript' : 'Incomplete Transcript'}
+            </p>
           </div>
           {studentInfo}
           <div className="flex justify-between items-end text-[12px]">
@@ -177,7 +182,6 @@ export default function StudentGaTranscript({ data, labelOf }: { data: any; labe
                 <tr className="bg-slate-300">
                   <th className={`${th} w-24`}>Course Code</th>
                   <th className={th}>Course Title</th>
-                  <th className={`${th} w-24 text-center`}>Term</th>
                   <th className={`${th} w-16 text-center`}>Credit</th>
                   <th className={`${th} w-16 text-center`}>Grade</th>
                   <th className={`${th} w-28 text-center`}>GA Status</th>
@@ -187,7 +191,7 @@ export default function StudentGaTranscript({ data, labelOf }: { data: any; labe
                 <tbody key={g.gaId}>
                   <tr className="border-t border-slate-800 font-bold">
                     <td className={td}>{labelOf(g.gaId)}</td>
-                    <td className={td} colSpan={5}>{g.gaTitle}</td>
+                    <td className={td} colSpan={4}>{g.gaTitle}</td>
                   </tr>
                   {g.courses.map((c, i) => {
                     const key = `${g.gaId}|${c.code}|${c.academicYear}|${i}`;
@@ -199,14 +203,13 @@ export default function StudentGaTranscript({ data, labelOf }: { data: any; labe
                           className={`cursor-pointer hover:bg-indigo-50 ${c.counted ? '' : 'text-slate-400'}`}>
                         <td className={td}><Chevron className={`${PDF_EXCLUDE_CLASS} inline w-3 h-3 mr-1 -mt-0.5 text-slate-400 print:hidden`} />{c.code}</td>
                         <td className={td}>{c.title}{!c.counted && <span className="italic"> (repeated, not counted)</span>}</td>
-                        <td className={`${td} text-center`}>{c.academicYear || '—'}</td>
                         <td className={`${td} text-center`}>{Number(c.creditHours).toFixed(1)}</td>
                         <td className={`${td} text-center`}>{c.grade || '—'}</td>
                         <td className={`${td} text-center ${c.status === 'Attained' || !c.counted ? '' : 'text-red-700 font-semibold'}`}>{c.status}</td>
                       </tr>
                       {isOpen && (
                         <GaQuestionBreakdown questions={c.questions} passed={c.passed} total={c.total}
-                          percent={c.score} threshold={threshold} colSpan={6} />
+                          percent={c.score} threshold={threshold} colSpan={5} />
                       )}
                     </Fragment>
                     );
@@ -224,8 +227,8 @@ export default function StudentGaTranscript({ data, labelOf }: { data: any; labe
                   <tr className="bg-slate-300">
                     <th className={th}>GA</th>
                     <th className={th}>Title</th>
-                    <th className={`${th} text-center`}>Score %</th>
                     <th className={`${th} text-center`}>Courses Attained</th>
+                    <th className={`${th} text-center`}>Score %</th>
                     <th className={`${th} text-center`}>Status</th>
                   </tr>
                 </thead>
@@ -234,8 +237,8 @@ export default function StudentGaTranscript({ data, labelOf }: { data: any; labe
                     <tr key={g.gaId} className="border-t border-slate-400">
                       <td className={`${td} font-semibold`}>{labelOf(g.gaId)}</td>
                       <td className={td}>{g.gaTitle}</td>
-                      <td className={`${td} text-center`}>{g.score.toFixed(1)}</td>
                       <td className={`${td} text-center`}>{g.attainedCount} / {g.courseCount}</td>
+                      <td className={`${td} text-center`}>{g.score.toFixed(1)}</td>
                       <td className={`${td} text-center font-semibold ${g.status === 'Attained' ? 'text-green-700' : 'text-red-700'}`}>{g.status}</td>
                     </tr>
                   ))}

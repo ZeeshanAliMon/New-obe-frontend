@@ -18,7 +18,6 @@ interface BatchAttribute { id: string; title: string; averageAttainment: number 
 
 const UNIVERSITY_NAME = 'Iqra University';
 const PASS_COLOR = '#0ca30c';
-const FAIL_COLOR = '#d03b3b';
 
 const fmt = (v: number | null | undefined) => (v == null ? '—' : String(Math.round(v * 100) / 100));
 
@@ -30,18 +29,18 @@ function countTicks(max: number): number[] {
   return ticks;
 }
 
-function PassFailByGaChart({ gas, passed, failed, labelOf }: { gas: BatchAttribute[]; passed: number[]; failed: number[]; labelOf: (id: string) => string }) {
+function PassedByGaChart({ gas, passed, labelOf }: { gas: BatchAttribute[]; passed: number[]; labelOf: (id: string) => string }) {
   const W = 900, H = 340;
   const padL = 44, padR = 16, padT = 20, padB = 44;
   const plotW = W - padL - padR, plotH = H - padT - padB;
-  const ticks = countTicks(Math.max(...passed, ...failed, 1));
+  const ticks = countTicks(Math.max(...passed, 1));
   const top = ticks[ticks.length - 1] || 1;
   const y = (v: number) => padT + plotH - (v / top) * plotH;
   const groupW = plotW / Math.max(1, gas.length);
-  const barW = Math.max(6, Math.min(30, groupW * 0.36));
+  const barW = Math.max(6, Math.min(30, groupW * 0.5));
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Passed and not-passed students per graduate attribute" style={{ display: 'block', fontFamily: 'Arial, Helvetica, sans-serif' }}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Passed students per graduate attribute" style={{ display: 'block', fontFamily: 'Arial, Helvetica, sans-serif' }}>
       {ticks.map(t => (
         <g key={t}>
           <line x1={padL} x2={padL + plotW} y1={y(t)} y2={y(t)} stroke="#e1e0d9" strokeWidth={1} />
@@ -54,8 +53,7 @@ function PassFailByGaChart({ gas, passed, failed, labelOf }: { gas: BatchAttribu
       {gas.map((ga, i) => {
         const cx = padL + i * groupW + groupW / 2;
         const bars = [
-          { v: passed[i], color: PASS_COLOR, label: 'Passed', x: cx - barW - 1 },
-          { v: failed[i], color: FAIL_COLOR, label: 'Not passed', x: cx + 1 },
+          { v: passed[i], color: PASS_COLOR, label: 'Passed', x: cx - barW / 2 },
         ];
         return (
           <g key={ga.id}>
@@ -72,11 +70,9 @@ function PassFailByGaChart({ gas, passed, failed, labelOf }: { gas: BatchAttribu
         );
       })}
 
-      <g transform={`translate(${padL + plotW / 2 - 90}, ${H - 12})`}>
+      <g transform={`translate(${padL + plotW / 2 - 30}, ${H - 12})`}>
         <rect width={10} height={10} y={-9} fill={PASS_COLOR} rx={2} />
         <text x={14} fontSize={11} fill="#52514e">Passed</text>
-        <rect x={80} width={10} height={10} y={-9} fill={FAIL_COLOR} rx={2} />
-        <text x={94} fontSize={11} fill="#52514e">Not passed / not assessed</text>
       </g>
     </svg>
   );
@@ -100,7 +96,6 @@ export default function GaBatchReport({ data, labelOf }: { data: any; labelOf: (
   // The framework's rule, decided by the backend: attained in at least half the courses.
   const attains = (s: BatchStudent, id: string) => (s.gaAttained ? s.gaAttained[id] === true : passes(s.gaScores?.[id]));
   const passed = gas.map(ga => students.filter(s => attains(s, ga.id)).length);
-  const failed = gas.map((_, i) => students.length - passed[i]);
 
   const fileBase = `GA_Progress_Report_${batch || 'Batch'}`.replace(/[^\w.-]+/g, '_');
 
@@ -211,7 +206,7 @@ export default function GaBatchReport({ data, labelOf }: { data: any; labelOf: (
           <div ref={chartRef} className="bg-white border border-slate-800 p-5 text-slate-900 min-w-[760px]" style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}>
             {headerBlock('Direct Assessment of GA by Batch — Passed Students per GA')}
             {infoRow}
-            <PassFailByGaChart gas={gas} passed={passed} failed={failed} labelOf={labelOf} />
+            <PassedByGaChart gas={gas} passed={passed} labelOf={labelOf} />
             <p className="text-[11px] text-slate-600 mt-2">Total students: {students.length}. A student passes a GA by attaining it in at least {threshold}% of its courses. A GA's score here is the percentage of assessed students who attain it.</p>
           </div>
         </div>

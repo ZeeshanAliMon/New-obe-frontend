@@ -1981,7 +1981,7 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
                     )}
 
                     {/* Semester */}
-                    {['co_summary','at_risk'].includes(moreReportType) && (
+                    {['co_summary','at_risk','ga_program'].includes(moreReportType) && (
                       <div className="flex flex-col gap-1">
                         <label className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Semester</label>
                         <select
@@ -2164,7 +2164,9 @@ export default function QADashboard({ onLogout }: QADashboardProps) {
                             result = await get(`/reports/cohort-ga/?programId=${encodeURIComponent(moreReportProgramId)}`);
                           } else if (moreReportType === 'ga_program') {
                             if (!moreReportProgramId) throw new Error('Please select a programme.');
-                            result = await get(`/reports/program-ga-attainment/?programId=${encodeURIComponent(moreReportProgramId)}`);
+                            const params = new URLSearchParams({ programId: moreReportProgramId });
+                            if (moreReportSemester) params.set('semester', moreReportSemester);
+                            result = await get(`/reports/program-ga-attainment/?${params}`);
                           } else if (moreReportType === 'ga_batch') {
                             // One programme at a time: programmes have separate GAs, so mixing
                             // them repeats every GA column and fails the other programme's students.
